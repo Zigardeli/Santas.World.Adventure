@@ -36,9 +36,11 @@ After adding a country, also regenerate the regions and the satellite pictures (
 ```bash
 node tests/playthrough.mjs        # full automated playthrough (needs Playwright)
 node tests/regions.mjs            # checks the coloured regions of every destination
+node tests/names.mjs              # every wrong pick shows its name in red
+node tests/details.mjs            # saved wrong picks, borders between areas, phone layout
 node tools/build-single.mjs       # one-file build in dist/
 cd tools && npm install && npm run build:map   # regenerate map shapes and flags
-node build-regions.mjs ne_10m_admin_1_states_provinces.geojson   # regenerate regions (file from Natural Earth)
+node build-regions.mjs ne_10m_admin_1_states_provinces.geojson ne_10m_populated_places.geojson   # regenerate regions (files from Natural Earth)
 python3 tools/build-satellite.py   # from the main folder: download and prepare satellite pictures (needs Pillow and numpy)
 ```
 

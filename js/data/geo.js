@@ -15,7 +15,7 @@
   window.CONTINENTS = {
     'Europe': cont('Ευρώπη', [15, 52], [-12, 34, 42, 70], '#ffb3c1', '🏰', 'Europe has many countries close together.', 'Η Ευρώπη έχει πολλές χώρες, τη μία δίπλα στην άλλη.',
       ['I live on a small continent full of old castles, between the Atlantic Ocean and Asia.', 'My continent lies north of Africa, across the Mediterranean Sea.'],
-      ['Ζω σε μια μικρή ήπειρο γεμάτη παλιά κάστρα, ανάμεσα στον Ατλαντικό Ωκεανό και την Ασία.', 'Η ήπειρός μου είναι βόρεια της Αφρικής, απέναντι από τη Μεσόγειο.']),
+      ['Ζω σε μια μικρή ήπειρο γεμάτη παλιά κάστρα, ανάμεσα στον Ατλαντικό Ωκεανό και την Ασία.', 'Η ήπειρός μου είναι βόρεια της Αφρικής, στην απέναντι πλευρά της Μεσογείου.']),
     'Asia': cont('Ασία', [92, 46], [42, -8, 150, 66], '#ffd97a', '🐼', 'Asia is the biggest continent on Earth.', 'Η Ασία είναι η μεγαλύτερη ήπειρος της Γης.',
       ['I live on the biggest continent in the whole world!', 'The highest mountain on Earth is on my continent.'],
       ['Ζω στη μεγαλύτερη ήπειρο όλου του κόσμου!', 'Το ψηλότερο βουνό της Γης βρίσκεται στην ήπειρό μου.']),
@@ -95,7 +95,7 @@
       'Spanish is spoken by hundreds of millions of people around the world.', 'Ισπανικά μιλούν εκατοντάδες εκατομμύρια άνθρωποι σε όλο τον κόσμο.', [
         ci('Barcelona', 'Βαρκελώνη', 41.3874, 2.1686, 't', dest('sagrada',
           ['My city is by the sea and has a giant church that is still being finished.', 'The architect Gaudí filled my city with colourful buildings.'],
-          ['Η πόλη μου είναι δίπλα στη θάλασσα και έχει μια γιγάντια εκκλησία που ακόμα τελειώνει.', 'Ο αρχιτέκτονας Γκαουντί γέμισε την πόλη μου με πολύχρωμα κτίρια.'],
+          ['Η πόλη μου είναι δίπλα στη θάλασσα και έχει μια γιγάντια εκκλησία που ακόμα χτίζεται.', 'Ο αρχιτέκτονας Γκαουντί γέμισε την πόλη μου με πολύχρωμα κτίρια.'],
           'In Barcelona stands the Sagrada Família. Building started in 1882!', 'Στη Βαρκελώνη βρίσκεται η Σαγράδα Φαμίλια. Άρχισε να χτίζεται το 1882!',
           'Its famous architect was Antoni Gaudí.', 'Ο διάσημος αρχιτέκτονάς της ήταν ο Αντόνι Γκαουντί.')),
         ci('Madrid', 'Μαδρίτη', 40.4168, -3.7038, 't'), ci('Seville', 'Σεβίλλη', 37.3891, -5.9845, 'b'), ci('Valencia', 'Βαλένθια', 39.4699, -0.3763, 'r'), ci('Bilbao', 'Μπιλμπάο', 43.263, -2.935, 't'),
@@ -202,7 +202,7 @@
     'Canada': co('North America', 'Καναδάς', [-134, 42, -55, 62],
       ['My flag has a red maple leaf.', 'My country is the second biggest in the world, and we love maple syrup.'],
       ['Η σημαία μου έχει ένα κόκκινο φύλλο σφενδάμου.', 'Η χώρα μου είναι η δεύτερη μεγαλύτερη του κόσμου και αγαπάμε το σιρόπι σφενδάμου.'],
-      'Canada has more lakes than almost any other country.', 'Ο Καναδάς έχει πάρα πολλές λίμνες, σχεδόν όσες καμία άλλη χώρα.', [
+      'Canada has more lakes than any other country.', 'Ο Καναδάς έχει περισσότερες λίμνες από κάθε άλλη χώρα.', [
         ci('Toronto', 'Τορόντο', 43.6532, -79.3832, 'l', dest('cntower',
           ['My city is the biggest in the country and has the very tall CN Tower.', 'From my city by Lake Ontario you can visit Niagara Falls.'],
           ['Η πόλη μου είναι η μεγαλύτερη της χώρας και έχει τον πανύψηλο πύργο CN.', 'Από την πόλη μου, στη λίμνη Οντάριο, πας εύκολα στους καταρράκτες του Νιαγάρα.'],
@@ -232,7 +232,7 @@
           'The statue is 30 metres tall, not counting its base.', 'Το άγαλμα έχει ύψος 30 μέτρα, χωρίς τη βάση του.')),
         ci('Manaus', 'Μανάους', -3.119, -60.0217, 't', dest('rainforest',
           ['My city is deep inside the Amazon rainforest.', 'Near my city, a dark river and a sandy river flow side by side.'],
-          ['Η πόλη μου είναι βαθιά μέσα στο δάσος του Αμαζονίου.', 'Κοντά στην πόλη μου ένα σκούρο και ένα αμμουδερό ποτάμι κυλούν δίπλα δίπλα.'],
+          ['Η πόλη μου είναι βαθιά μέσα στο δάσος του Αμαζονίου.', 'Κοντά στην πόλη μου ένα σκούρο και ένα ανοιχτόχρωμο ποτάμι κυλούν δίπλα δίπλα.'],
           'Manaus is in the middle of the Amazon rainforest. Nearby, two rivers of different colours flow side by side!', 'Το Μανάους είναι στη μέση του Αμαζονίου. Εκεί κοντά δύο ποτάμια με διαφορετικά χρώματα κυλούν δίπλα δίπλα!',
           'Few roads reach Manaus, so many things arrive by boat or plane.', 'Λίγοι δρόμοι φτάνουν στο Μανάους, γι’ αυτό πολλά πράγματα έρχονται με πλοίο ή αεροπλάνο.')),
         ci('Brasília', 'Μπραζίλια', -15.7939, -47.8828, 't', dest('brasilia',
@@ -246,7 +246,7 @@
     'Argentina': co('South America', 'Αργεντινή', [-73.5, -55.2, -53.5, -21.7],
       ['My flag is light blue and white with a smiling sun.', 'My long country stretches down to the icy tip of my continent.'],
       ['Η σημαία μου είναι γαλάζια και λευκή με έναν ήλιο που έχει πρόσωπο.', 'Η μακρόστενη χώρα μου φτάνει ως την παγωμένη άκρη της ηπείρου μου.'],
-      'Argentina is very long, from warm forests to icy glaciers.', 'Η Αργεντινή είναι πολύ μακριά: από ζεστά δάση ως παγετώνες.', [
+      'Argentina is very long, from warm forests to icy glaciers.', 'Η Αργεντινή είναι πολύ μακρόστενη: από ζεστά δάση ως παγετώνες.', [
         ci('Buenos Aires', 'Μπουένος Άιρες', -34.6037, -58.3816, 'r', dest('obelisk',
           ['My city is the capital, where people dance the tango.', 'A tall white obelisk stands on a very wide avenue in my city.'],
           ['Η πόλη μου είναι η πρωτεύουσα, όπου ο κόσμος χορεύει τάνγκο.', 'Ένας ψηλός λευκός οβελίσκος στέκεται σε μια πολύ πλατιά λεωφόρο της πόλης μου.'],

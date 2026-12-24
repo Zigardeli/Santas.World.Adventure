@@ -1,8 +1,9 @@
 // Generates js/data/regions.js: real region borders inside each playable country, coloured so neighbours differ.
-// Input: Natural Earth "ne_10m_admin_1_states_provinces.geojson" (public domain), path as first argument.
+// Input: Natural Earth "ne_10m_admin_1_states_provinces.geojson" (public domain), path as first argument,
+// and "ne_10m_populated_places.geojson" as second: the biggest city of every region without a city from the game.
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { regionName } from './region-names.mjs';
+import { regionName, TOWNS } from './region-names.mjs';
 const require = createRequire(process.env.MODULES || import.meta.url);
 const { topology } = require('topojson-server');
 const { mergeArcs, neighbors, feature } = require('topojson-client');
@@ -26,7 +27,10 @@ const distance = (p, polys) => polys.some(q => inRing(p, q[0]) && !q.slice(1).so
 
 // Here the source lists small provinces; their official larger regions suit children better.
 const GROUPED = new Set(['Italy', 'France', 'Spain', 'United Kingdom']);
+// Simplified borders put this harbour city on the wrong bank of its river.
+const HOME = { 'New York': 'New York' };
 const source = JSON.parse(readFileSync(process.argv[2], 'utf8')).features;
+const places = JSON.parse(readFileSync(process.argv[3], 'utf8')).features;
 const out = {};
 for (const [name, country] of Object.entries(window.COUNTRIES)) {
   const [w, s, e, n] = country.bbox, [x0, y0] = project([w, n]), [x1, y1] = project([e, s]);
@@ -53,11 +57,21 @@ for (const [name, country] of Object.entries(window.COUNTRIES)) {
   const cities = shapes.map(() => []);
   for (const c of country.cities) {
     const d = shapes.map(f => distance(project([c.lon, c.lat]), polygons(f.geometry)));
-    const best = d.indexOf(Math.min(...d));
+    const best = HOME[c.name] ? shapes.findIndex(f => f.properties.key === HOME[c.name]) : d.indexOf(Math.min(...d));
     if (d[best] > 40) console.log('  check', name, c.name, Math.round(d[best]));
     cities[best].push(c.name);
   }
+  const towns = places.filter(p => [name, name + ' of America'].includes(p.properties.ADM0NAME)).sort((a, b) => b.properties.POP_MAX - a.properties.POP_MAX);
+  const townOf = f => {
+    const known = TOWNS[name]?.[f.properties.name?.[0]], polys = polygons(f.geometry);
+    const found = known?.length === 4 ? null : towns.find(p => distance(project(p.geometry.coordinates), polys) === 0) || towns.find(p => distance(project(p.geometry.coordinates), polys) < 25);
+    if (!found && known?.length !== 4) return null;
+    const [en, el] = known || [found.properties.NAME, found.properties.NAME_EL], [lon, lat] = found ? found.geometry.coordinates : known.slice(2);
+    if (distance(project([lon, lat]), polys) > 30) console.log('  check town', name, en, Math.round(distance(project([lon, lat]), polys)));
+    return [en, el, +lon.toFixed(3), +lat.toFixed(3)];
+  };
   out[name] = shapes.map((f, i) => {
+    const town = cities[i].length ? null : townOf(f);
     const rings = polygons(f.geometry).flatMap(p => p).filter(r => r.length > 3);
     const big = Math.max(...rings.map(area));
     const d = rings.filter(r => area(r) > pixel * pixel * 6 || area(r) === big).map(r => {
@@ -65,7 +79,7 @@ for (const [name, country] of Object.entries(window.COUNTRIES)) {
       for (const p of r.slice(1, -1)) { const [x, y] = p.map(Math.round); if (x !== px || y !== py) { text += `${x - px} ${y - py} `; px = x; py = y; } }
       return text.endsWith('l') ? '' : text.trim().replace(/ -/g, '-') + 'z'; // islands that shrank to a point
     }).join('');
-    return { d, color: colors[i], ...(f.properties.name ? { name: f.properties.name } : {}), ...(cities[i].length ? { cities: cities[i] } : {}) };
+    return { d, color: colors[i], ...(f.properties.name ? { name: f.properties.name } : {}), ...(cities[i].length ? { cities: cities[i] } : {}), ...(town ? { town } : {}) };
   });
   const clash = near.some((list, i) => list.some(j => colors[j] === colors[i]));
   const shared = cities.filter(c => c.length > 1).map(c => c.join('+'));

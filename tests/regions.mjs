@@ -50,8 +50,8 @@ async function worker() {
         const s = await state();
         // An area without a city from the game shows its own name.
         const named = await page.evaluate(([x, y]) => {
-          const g = window.__game, m = g.state.misses[0], n = m && window.REGIONS[g.state.letters[0].country][m.region].name;
-          return !n || document.querySelector('.cross text')?.textContent === n[1];
+          const g = window.__game, m = g.state.misses[0], r = m && window.REGIONS[g.state.letters[0].country][m.region], n = r && (r.town || r.name);
+          return !n || [...document.querySelectorAll('.pin.wrong text, .cross text')].some(t => t.textContent === n[1]);
         }, spots.wrong);
         if (!named) problems.push(`${name} L${level}: name of the wrong area not shown`);
         if (s.wrong !== 1 || s.locked) problems.push(`${name} L${level}: empty wrong region not counted`);

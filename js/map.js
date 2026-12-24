@@ -16,6 +16,9 @@
     return n;
   };
 
+  // Where the name of a city can go around its dot, best places first.
+  const SIDES = [[12, 5, 'start'], [-12, 5, 'end'], [0, -13, 'middle'], [0, 24, 'middle'], [9, -9, 'start'], [-9, -9, 'end'], [9, 19, 'start'], [-9, 19, 'end']].map(([x, y, a]) => ({ x, y, 'text-anchor': a }));
+
   class WorldMap {
     constructor(host, onTap) {
       this.host = host;
@@ -64,7 +67,13 @@
       this.target = WORLD;
       this.view = { cx: 18000, cy: 9000, w: 36000 };
       this.bindEvents();
-      new ResizeObserver(() => this.fly(this.target, 0)).observe(host);
+      let known = this.size().join();
+      new ResizeObserver(() => {
+        const now = this.size().join();
+        if (now !== known) this.fly(this.target, 0); // only a real change of size may undo the player's zoom
+        known = now;
+      }).observe(host);
+      this.fly(WORLD, 0);
     }
 
     // Switches between the drawn map and real satellite pictures. `places`: continent or country to show in detail.
@@ -111,14 +120,14 @@
         this.svg.setAttribute('viewBox', box);
         this.coast.classList.add('moving');
         clearTimeout(this.settle);
-        this.settle = setTimeout(() => { this.coast.setAttribute('viewBox', this.box); this.coast.classList.remove('moving'); }, 160);
+        this.settle = setTimeout(() => { this.coast.setAttribute('viewBox', this.box); this.coast.classList.remove('moving'); this.fitLabels(); }, 160);
       }
       const k = v.w / pw, small = pw < 520 ? .8 : 1;
       for (const { img, box: [x, y, w, h], shift } of this.shown) {
         img.style.transform = `translate(${(x + shift - v.cx + v.w / 2) / k}px, ${(y - v.cy + h0 / 2) / k}px) scale(${w / k / 1000}, ${h / k / 1000})`;
       }
       this.separateTags(k, small);
-      for (const i of this.items) i.node.setAttribute('transform', `translate(${i.x} ${i.y + (i.dy || 0) * k}) scale(${i.half ? k * small : k})`);
+      for (const i of this.items) i.node.setAttribute('transform', `translate(${i.x + (i.dx || 0) * k} ${i.y + (i.dy || 0) * k}) scale(${i.half ? k * small : k})`);
     }
 
     // Nudge name bubbles apart (in screen pixels) so every one stays readable and tappable.
@@ -135,6 +144,41 @@
           b.dy -= push;
         }));
       }
+    }
+
+    // Once the map stands still: keep names inside the map, clear of the buttons on the right and of each other.
+    fitLabels() {
+      const { width, left, top } = this.host.getBoundingClientRect(), right = y => width - (y < 215 ? 60 : 6);
+      const box = n => { const r = n.getBoundingClientRect(); return { x0: r.left - left, x1: r.right - left, y0: r.top - top, y1: r.bottom - top }; };
+      const taken = [];
+      for (const i of this.items) {
+        const text = i.node.querySelector('text'), dot = i.node.querySelector('.dot');
+        if (dot) taken.push({ ...box(dot), of: i });
+        if (i.half) {
+          const old = i.dx || 0, r = box(i.node), x0 = r.x0 - old, x1 = r.x1 - old;
+          i.dx = x1 < 20 || x0 > width - 20 ? 0 : x1 > right(r.y0) ? right(r.y0) - x1 : x0 < 4 ? 4 - x0 : 0;
+        } else if (text && !i.side && getComputedStyle(text).display !== 'none') taken.push({ ...box(text), of: i });
+      }
+      // Later passes let earlier names move out of the way too.
+      for (let pass = 0; pass < 3; pass++) for (const i of this.items) {
+        const text = i.node.querySelector('text');
+        if (!i.side || !text || getComputedStyle(text).display === 'none') continue;
+        let best = null;
+        for (const p of [i.side, ...SIDES]) {
+          for (const a in p) text.setAttribute(a, p[a]);
+          const r = box(text);
+          if (r.x1 < 0 || r.x0 > width) { best = { p: i.side, bad: 0, r }; break; } // out of view
+          let bad = Math.max(0, r.x1 - right(r.y0)) * 40 + Math.max(0, 4 - r.x0) * 40;
+          for (const o of taken) if (o.of !== i) bad += Math.max(0, Math.min(r.x1, o.x1) - Math.max(r.x0, o.x0)) * Math.max(0, Math.min(r.y1, o.y1) - Math.max(r.y0, o.y0) - 3);
+          if (!best || bad < best.bad) best = { p, bad, r };
+          if (!bad) break;
+        }
+        for (const a in best.p) text.setAttribute(a, best.p[a]);
+        const mine = taken.findIndex(o => o.name === i);
+        if (mine >= 0) taken.splice(mine, 1);
+        taken.push({ ...best.r, of: i, name: i });
+      }
+      this.apply();
     }
 
     fly(bbox, ms = 900) {
@@ -216,11 +260,19 @@
     tap(px, py) {
       const hit = document.elementFromPoint(px, py);
       const tag = hit && hit.closest('[data-tag]');
-      const path = hit && hit.closest('path.country, path.region');
+      let path = hit && hit.closest('path.country, path.region');
+      // A finger near a border or a coast means the area next to it.
+      if (this.regionLayer.firstChild && !(path && path.dataset.region)) {
+        search: for (const d of [5, 10, 16]) for (let a = 0; a < 8; a++) {
+          const near = document.elementFromPoint(px + d * Math.cos(a * Math.PI / 4), py + d * Math.sin(a * Math.PI / 4))?.closest('path.region');
+          if (near && this.svg.contains(near)) { path = near; break search; }
+        }
+      }
       let pin = null, best = 26;
       const r = this.svg.getBoundingClientRect(), k = this.view.w / r.width;
       const [mx, my] = this.toMap(px, py);
       for (const p of this.pins) {
+        if (p.node.classList.contains('wrong')) continue; // crossed out: the area under it counts
         const d = Math.hypot(p.x - mx, p.y - my) / k;
         if (d < best) { best = d; pin = p; }
       }
@@ -287,8 +339,11 @@
       el('circle', { r: 7, class: 'dot' }, item.node);
       const pos = { r: [12, 5, 'start'], l: [-12, 5, 'end'], t: [0, -13, 'middle'], b: [0, 24, 'middle'] }[city.label];
       el('text', { x: pos[0], y: pos[1], 'text-anchor': pos[2] }, item.node).textContent = text;
+      item.side = { x: pos[0], y: pos[1], 'text-anchor': pos[2] };
       this.pins.push(item);
       this.apply();
+      clearTimeout(this.fit);
+      this.fit = setTimeout(() => this.fitLabels(), 200);
     }
 
     // A small cross where the player tapped, with a name if there is one; and a present on a visited city.
@@ -303,6 +358,25 @@
       item.node.innerHTML = `<circle r="16" class="hit"/>${window.Art.gift()}`;
       this.pins.push(item);
       this.apply();
+    }
+
+    // Puts the name of a wrong pick above its dot.
+    nameAbove(id) {
+      this.items.filter(i => i.id === id).forEach(item => {
+        const { node } = item, text = node.querySelector('text');
+        item.side = null;
+        node.classList.remove('nolabel');
+        if (!node.classList.contains('tag')) for (const [k, v] of [['x', 0], ['y', -15], ['text-anchor', 'middle']]) text.setAttribute(k, v);
+      });
+    }
+    // Moves the map just enough to show this item, clear of the edges, the buttons and `bottom` pixels of message.
+    reveal(id, bottom) {
+      const item = this.items.find(i => i.id === id);
+      if (!item) return;
+      const host = this.host.getBoundingClientRect(), r = item.node.getBoundingClientRect(), k = this.view.w / host.width;
+      const over = (lo, hi, min, max) => lo < min ? lo - min : hi > max ? Math.max(0, Math.min(hi - max, lo - min)) : 0;
+      const dx = over(r.left, r.right, host.left + 8, host.right - 62), dy = over(r.top, r.bottom, host.top + 8, host.bottom - bottom - 8);
+      if (dx || dy) this.animate({ ...this.view, cx: this.view.cx + dx * k, cy: this.view.cy + dy * k }, 250);
     }
 
     mark(id, cls) {

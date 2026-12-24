@@ -53,7 +53,7 @@
   let map, album, game, timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const stopTimers = () => { timers.forEach(clearTimeout); timers = []; };
-  const saveMission = () => store.set('swa-mission', { ...game, tried: [], misses: [], choices: null, locked: false });
+  const saveMission = () => store.set('swa-mission', { ...game, locked: false });
   function savedMission() {
     const m = store.get('swa-mission');
     const ok = m && Array.isArray(m.letters) && Array.isArray(m.delivered) && m.letters[m.index]
@@ -140,7 +140,7 @@
     // Saved between a delivery and the next letter: move on.
     if (game.delivered.length > game.index) return nextLetter();
     arrive();
-    prepareStep();
+    prepareStep(m);
   }
 
   function startLetter() {
@@ -170,10 +170,15 @@
   const answer = () => [country().continent, letter().country, letter().city][game.step];
   const label = (step, name) => step === 'continent' ? I.continent(name) : step === 'country' ? I.country(name) : I.city(cityData(letter().country, name));
 
-  function prepareStep() {
-    Object.assign(game, { tried: [], misses: [], tip: false, locked: false });
+  // `from`: a saved mission, to carry on with the same choices and wrong picks.
+  function prepareStep(from = {}) {
+    const { tried, misses, tip, choices } = from, step = stepName();
+    const real = n => step === 'continent' ? window.CONTINENTS[n] : step === 'country' ? shape(n) : cityData(letter().country, n);
+    const names = list => Array.isArray(list) ? list.filter(real) : [];
+    Object.assign(game, { tried: names(tried), misses: Array.isArray(misses) ? misses.filter(m => window.REGIONS[letter().country][m.region]) : [], tip: !!tip, locked: false });
     say('');
     buildChoices();
+    if (game.choices && names(choices).includes(answer())) game.choices = names(choices);
     renderStep();
     saveMission();
   }
@@ -197,7 +202,7 @@
     $('#letter').innerHTML = `
       <div class="stamp">${window.Art.santa('head')}<small>${t('northPole')}</small></div>
       <p class="dear">${t('dear')}</p>
-      <p class="words">${t('name', { child })} ${letterLines().map((x, i) => `<span class="line ${i < game.step ? 'found' : ''}" data-line="${i}">${x}</span>`)[blind() ? 'reverse' : 'slice']().join(' ')} ${L(window.MESSAGES[l.message])}</p>
+      <p class="words">${t('name', { child })} ${letterLines().map((x, i) => `<span class="line ${i < game.step ? 'found' : ''}" data-line="${i}">${x}</span>`)[blind() ? 'reverse' : 'slice']().join(' ')} <span class="chat">${L(window.MESSAGES[l.message])}</span></p>
       <p class="love">${t('love', { child })}</p>
       <ol class="address">${STEPS.map((s, i) => `
         <li class="${i < game.step ? 'done' : i === game.step ? 'now' : ''}"><small>${t(s)}</small><b>${i < game.step ? (i === 1 ? flag(l.country) : '') + names[i] : '?'}</b></li>`).join('')}
@@ -208,6 +213,7 @@
     const where = blind() ? (step === 'city' ? 'useArea' : 'useBlind') : level.mapOnly ? (step === 'city' ? 'useDots' : 'useMap') : 'useBoth';
     $('#ask').innerHTML = `<b>${t('step', { n: game.step + 1 })}</b> ${AGES[prefs.age].young || blind() ? t('young' + cap(step)) : t('ask' + cap(step), { child, place: names[game.step - 1] })} <span>${t(where)}</span>`;
 
+    $('#choices').classList.toggle('many', (game.choices || []).length > 4);
     $('#choices').innerHTML = (game.choices || []).map(name => `
       <button class="choice-btn" data-choice="${name}" ${game.tried.includes(name) ? 'disabled' : ''}>
         ${step === 'continent' ? `<span class="swatch" style="background:${window.CONTINENTS[name].color}">${window.CONTINENTS[name].icon}</span>` : step === 'country' && level.labels ? flag(name) : ''}<span>${label(step, name)}</span>
@@ -286,13 +292,19 @@
     b.setAttribute('aria-label', name);
   }
 
-  // Mystery map: a wrong area that has no city from the game. Shows the name of the area.
+  // Mystery map: a wrong area that has no city from the game. Shows its biggest city, or else the name of the area.
   function showMiss({ at, region }) {
-    if (region !== null) map.region(region, 'wrong');
-    map.cross(at, regionName(region));
+    const { town, name } = window.REGIONS[letter().country][region];
+    map.region(region, 'wrong');
+    if (town) {
+      map.pin({ name: 'miss' + region, lon: town[2], lat: town[3], label: 't' }, L({ en: town[0], el: town[1] }), true);
+      map.pins.pop(); // only a label: it is not an answer that can be tapped
+      map.mark('miss' + region, 'wrong');
+      map.nameAbove('miss' + region);
+    } else map.cross(at, name ? L({ en: name[0], el: name[1] }) : '');
   }
-  const regionName = i => {
-    const n = window.REGIONS[letter().country][i]?.name;
+  const missName = ({ region }) => {
+    const { town, name } = window.REGIONS[letter().country][region], n = town || name;
     return n ? L({ en: n[0], el: n[1] }) : '';
   };
 
@@ -321,6 +333,11 @@
     else if (step === 'country') map.country(name, cls, country().continent);
     // A region shared with the answer must not be crossed out.
     else if (cls !== 'wrong' || regionOf(name) !== regionOf(answer())) map.region(regionOf(name), cls);
+    if (cls === 'wrong') {
+      // The name of a wrong pick always appears, in red.
+      if (step === 'city') map.nameAbove(name);
+      else if (!map.items.some(i => i.id === name)) map.tag(name, position(step, name), label(step, name));
+    }
     map.mark(name, cls);
   }
 
@@ -357,6 +374,11 @@
   // Mystery map: there are no dots, so the tap is judged by its distance from the city.
   function tapMystery(info) {
     const l = letter(), c = country(), [w, s, e, n] = c.bbox;
+    // Small gaps between areas belong to the area of the closest city.
+    if (info.region === null && info.country === l.country) {
+      const spots = window.REGIONS[l.country].flatMap((r, region) => [...(r.cities || []).map(x => cityData(l.country, x)).map(x => [x.lon, x.lat]), ...(r.town ? [r.town.slice(2)] : [])].map(at => ({ region, km: kmBetween(info.lonlat, at) })));
+      info.region = spots.sort((a, b) => a.km - b.km)[0].region;
+    }
     const reach = LEVELS[prefs.level].reach * kmBetween([w, s], [e, n]);
     const distances = c.cities.map(x => ({ city: x, km: kmBetween(info.lonlat, [x.lon, x.lat]) })).sort((a, b) => a.km - b.km);
     const target = distances.find(d => d.city.name === l.city), nearest = distances[0];
@@ -366,12 +388,12 @@
     // Up to level 3 the right area is enough; after that the tap must also be close to the city.
     if (atHome && closestHere && prefs.level <= 3) return correct(l.city);
     // A finger is not a needle: always allow about 16 pixels.
-    if (nearest === target && target.km <= Math.max(reach, info.km * 16)) return correct(l.city);
+    if (nearest === target && target.km <= Math.max(atHome ? reach : 0, info.km * 16)) return correct(l.city);
     // The city that was picked: a dot, else the city of the tapped area, else one very close to the tap.
     const inArea = info.region !== null && !atHome && window.REGIONS[l.country][info.region].cities;
-    const picked = info.pin || (inArea ? inArea[0] : nearest !== target && nearest.km <= reach && !atHome && info.region === null ? nearest.city.name : null);
+    const picked = info.pin || (inArea ? inArea[0] : nearest !== target && !atHome && info.region === null && (nearest.km <= reach || info.country === l.country) ? nearest.city.name : null);
     if (picked ? game.tried.includes(picked) : info.region !== null && map.regionHas(info.region, 'wrong')) return;
-    if (!picked && nearest.km > reach && info.country !== l.country) {
+    if (!picked && info.region === null) {
       return say(info.country ? t('otherCountry', { place: I.country(info.country), now: I.country(l.country) }) : t('sea', { now: I.country(l.country) }), 'info');
     }
     const temp = t(target.km < reach * 2.2 ? 'hot' : target.km < reach * 5 ? 'warm' : 'cold');
@@ -386,7 +408,6 @@
     let place;
     if (picked) {
       game.tried.push(picked);
-      map.pins.find(p => p.id === picked)?.node.classList.remove('nolabel');
       addPins([picked], true);
       markOnMap(picked, 'wrong');
       place = I.city(cityData(l.country, picked));
@@ -394,9 +415,9 @@
       const miss = { at: info.lonlat, region: info.region };
       game.misses.push(miss);
       showMiss(miss);
-      place = regionName(info.region);
+      place = missName(miss);
     }
-    wrong((place ? t('near', { place }) + ' ' : '') + go(temp));
+    wrong((place ? t('near', { place }) + ' ' : '') + go(temp), picked || (window.REGIONS[l.country][info.region].town ? 'miss' + info.region : 'cross'));
   }
 
   // Index into the eight compass directions (0 = east, counter-clockwise), as seen on the map.
@@ -418,15 +439,16 @@
     const step = stepName(), i = direction(position(step, name), position(step, answer()));
     game.tried.push(name);
     markOnMap(name, 'wrong');
-    wrong(t('wrong', { cheer: sample(t('cheer')), place: label(step, name), dir: t(AGES[prefs.age].young ? 'arrows' : 'dirs')[i] }));
+    wrong(t('wrong', { cheer: sample(t('cheer')), place: label(step, name), dir: t(AGES[prefs.age].young ? 'arrows' : 'dirs')[i] }), name);
   }
 
-  function wrong(text) {
+  function wrong(text, id) {
     game.stepWrong++;
     game.letterWrong++;
     game.wrong++;
     window.Sound.play('wrong');
     say(text, 'no');
+    if (id) map.reveal(id, $('#say').offsetHeight + 10);
     // Update in place: redrawing the map would undo the child's zoom.
     document.querySelectorAll('[data-choice]').forEach(b => { b.disabled = game.tried.includes(b.dataset.choice); });
     renderTip();
@@ -508,6 +530,8 @@
   const factBox = city => `<div class="fact"><button class="round listen" data-act="listenfact" data-city="${city.name}" aria-label="${t('listen')}">👂</button><b>${t('didYouKnow')}</b> ${factText(city)}</div>`;
 
   function showDelivery(l, city, stars, isNew) {
+    // Wait while the player is looking at another window.
+    if ($('#overlay').classList.contains('show')) return later(() => showDelivery(l, city, stars, isNew), 400);
     openOverlay(`${confetti()}
       ${isNew ? `<span class="ribbon">${t('newCard')}</span>` : ''}
       ${cardFront(l.country, city)}
@@ -608,6 +632,7 @@
     if (lang) {
       prefs.lang = I.lang = lang;
       persist();
+      if (game && !game.locked) say(''); // Santa's last answer was in the other language
       const inSettings = $('#overlay').classList.contains('modal');
       render();
       if (inSettings) settings();
@@ -627,9 +652,8 @@
       closeOverlay();
       // Apply straight away, unless an answer is already being celebrated.
       if (game.locked) return updateHud();
-      game.tried = [];
-      game.misses = [];
       buildChoices();
+      if (game.choices) game.tried = game.tried.filter(n => game.choices.includes(n));
       renderStep();
       say(t('nowPlaying', { n: level, name: t('l' + level) }), 'info');
     } else if (card) openCard(card);
