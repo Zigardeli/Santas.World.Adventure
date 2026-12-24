@@ -2,6 +2,7 @@
 // Input: Natural Earth "ne_10m_admin_1_states_provinces.geojson" (public domain), path as first argument.
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { regionName } from './region-names.mjs';
 const require = createRequire(process.env.MODULES || import.meta.url);
 const { topology } = require('topojson-server');
 const { mergeArcs, neighbors, feature } = require('topojson-client');
@@ -32,7 +33,7 @@ for (const [name, country] of Object.entries(window.COUNTRIES)) {
   const pixel = Math.max(x1 - x0, y1 - y0) / 900; // about one screen pixel when the country fills the map
   const features = source.filter(f => [name, name + ' of America'].includes(f.properties.admin)).map(f => ({
     type: 'Feature',
-    properties: { key: GROUPED.has(name) && f.properties.region || f.properties.name || f.properties.adm1_code },
+    properties: { key: GROUPED.has(name) && f.properties.region || f.properties.name || f.properties.adm1_code, source: f.properties },
     geometry: { type: 'MultiPolygon', coordinates: polygons(f.geometry)
       .filter(p => name !== 'France' || Math.abs(p[0][0][0]) < 20) // overseas regions are far outside the view
       .map(p => p.map(r => r.map(project))) },
@@ -41,7 +42,7 @@ for (const [name, country] of Object.entries(window.COUNTRIES)) {
   topo = simplify(presimplify(topo), pixel * pixel * 2.5);
   const groups = new Map();
   for (const g of topo.objects.r.geometries) groups.set(g.properties.key, [...groups.get(g.properties.key) || [], g]);
-  const merged = [...groups].map(([key, list]) => ({ ...mergeArcs(topo, list), properties: { key } }));
+  const merged = [...groups].map(([key, list]) => ({ ...mergeArcs(topo, list), properties: { key, name: regionName(name, list[0].properties.source, key) } }));
   const near = neighbors(merged), colors = [];
   merged.forEach((_, i) => {
     const used = new Set(near[i].map(j => colors[j])), free = [0, 1, 2, 3, 4, 5].filter(c => !used.has(c));
@@ -64,7 +65,7 @@ for (const [name, country] of Object.entries(window.COUNTRIES)) {
       for (const p of r.slice(1, -1)) { const [x, y] = p.map(Math.round); if (x !== px || y !== py) { text += `${x - px} ${y - py} `; px = x; py = y; } }
       return text.endsWith('l') ? '' : text.trim().replace(/ -/g, '-') + 'z'; // islands that shrank to a point
     }).join('');
-    return { d, color: colors[i], ...(cities[i].length ? { cities: cities[i] } : {}) };
+    return { d, color: colors[i], ...(f.properties.name ? { name: f.properties.name } : {}), ...(cities[i].length ? { cities: cities[i] } : {}) };
   });
   const clash = near.some((list, i) => list.some(j => colors[j] === colors[i]));
   const shared = cities.filter(c => c.length > 1).map(c => c.join('+'));

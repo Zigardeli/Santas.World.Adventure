@@ -21,3 +21,24 @@ window.MESSAGES = [
   { en: 'I learned to tie my shoes all by myself! Could I have a toy train?', el: 'Έμαθα να δένω τα κορδόνια μου χωρίς βοήθεια! Θα μου φέρεις ένα τρενάκι;' },
   { en: 'I looked after our plants all year. I dream of a book about animals.', el: 'Φρόντιζα τα φυτά μας όλο τον χρόνο. Ονειρεύομαι ένα βιβλίο με ζώα.' },
 ];
+
+// Mystery map: the letter says where the child lives. One sentence for the city, the country and the continent.
+window.HOME_LINES = [
+  { en: ['I live in {x}.', 'My city is in {x}.', 'My country is in {x}.'], el: ['Μένω {x}.', 'Η πόλη μου είναι {x}.', 'Η χώρα μου βρίσκεται {x}.'] },
+  { en: ['My home is in {x}.', 'To find my city, fly to {x}.', 'You will see my country in {x}.'], el: ['Το σπίτι μου είναι {x}.', 'Για να βρεις την πόλη μου, πέτα {x}.', 'Τη χώρα μου θα τη δεις {x}.'] },
+  { en: ['Please bring my present to {x}.', 'It is a city in {x}.', 'My country is in {x}, so follow the stars!'], el: ['Φέρε το δώρο μου {x}.', 'Είναι μια πόλη {x}.', 'Η χώρα μου είναι {x}, ακολούθησε τα αστέρια!'] },
+];
+// How a place name looks inside those sentences, where it differs from the name itself.
+window.IN_PLACE = {
+  en: { 'United Kingdom': 'the United Kingdom', 'United States': 'the United States' },
+  el: {
+    Europe: 'στην Ευρώπη', Asia: 'στην Ασία', Africa: 'στην Αφρική', 'North America': 'στη Βόρεια Αμερική', 'South America': 'στη Νότια Αμερική', Oceania: 'στην Ωκεανία',
+    Greece: 'στην Ελλάδα', Italy: 'στην Ιταλία', France: 'στη Γαλλία', Spain: 'στην Ισπανία', 'United Kingdom': 'στο Ηνωμένο Βασίλειο', Japan: 'στην Ιαπωνία', China: 'στην Κίνα', India: 'στην Ινδία',
+    Egypt: 'στην Αίγυπτο', Kenya: 'στην Κένυα', 'South Africa': 'στη Νότια Αφρική', 'United States': 'στις Ηνωμένες Πολιτείες', Canada: 'στον Καναδά', Mexico: 'στο Μεξικό',
+    Brazil: 'στη Βραζιλία', Argentina: 'στην Αργεντινή', Peru: 'στο Περού', Australia: 'στην Αυστραλία',
+    Heraklion: 'στο Ηράκλειο', Athens: 'στην Αθήνα', Thessaloniki: 'στη Θεσσαλονίκη', Rome: 'στη Ρώμη', Paris: 'στο Παρίσι', Barcelona: 'στη Βαρκελώνη', London: 'στο Λονδίνο',
+    Tokyo: 'στο Τόκιο', Kyoto: 'στο Κιότο', Sapporo: 'στο Σαπόρο', Beijing: 'στο Πεκίνο', Agra: 'στην Άγκρα', Cairo: 'στο Κάιρο', Nairobi: 'στο Ναϊρόμπι', 'Cape Town': 'στο Κέιπ Τάουν',
+    'New York': 'στη Νέα Υόρκη', Toronto: 'στο Τορόντο', 'Mexico City': 'στην Πόλη του Μεξικού', 'Rio de Janeiro': 'στο Ρίο ντε Τζανέιρο', Manaus: 'στο Μανάους', 'Brasília': 'στην Μπραζίλια',
+    'Buenos Aires': 'στο Μπουένος Άιρες', Cusco: 'στο Κούσκο', Sydney: 'στο Σίδνεϊ',
+  },
+};

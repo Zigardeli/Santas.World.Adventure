@@ -179,6 +179,13 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
 .clue.blind { background: linear-gradient(#e9f3ff, #cfe4ff); box-shadow: 0 4px 0 #7fa9dd; }
 .clue-face { width: 52px; flex: none; align-self: flex-end; }
 .clue-text { flex: 1; min-width: 0; }
+.clue.closed { padding: 0; background: none; box-shadow: none; }
+.tip-btn { flex: 1; min-height: 46px; padding: 6px 14px; border-radius: 16px; background: linear-gradient(#ffe48a, #f7b928); box-shadow: 0 4px 0 #b27a08; font-weight: 700; font-size: 1.02rem; }
+.tip-btn:hover { filter: brightness(1.05); }
+.tip-btn.glow { animation: pulse 1.2s infinite; }
+.line.found { color: #1f7a4d; }
+.line.found::after { content: ' ✔'; font-size: .8em; }
+.line.look { background: #ffe27a; border-radius: 5px; box-shadow: 0 0 0 3px #ffe27a; }
 .clue p.target { font-size: 1.7rem; font-weight: 700; line-height: 1.15; color: var(--red); }
 .listen { width: 42px; height: 42px; }
 .show-me { grid-column: 1 / -1; background: linear-gradient(#ffe48a, #f7b928); box-shadow: 0 4px 0 #b27a08; }
@@ -238,6 +245,34 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
 .region.wrong { fill: #b9b3bb; }
 .region.right { fill: #46c97c; }
 .region.glow { animation: glow .9s ease-in-out infinite alternate; }
+/* Real satellite pictures: colours become see-through, borders turn white. */
+.photos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.photos img { position: absolute; left: 0; top: 0; width: 1000px; height: 1000px; max-width: none; transform-origin: 0 0; opacity: 0; transition: opacity .4s; will-change: transform; }
+.photos img.ready { opacity: 1; }
+.map-host.real { background: #123c78; }
+.map-host.real:has(img.ready) { background: linear-gradient(#123c78 50%, #eef3f8 50%); }
+.real .coast, .real .sea-life { display: none; }
+.real .grid line { opacity: .16; }
+.real .country, .real .continent.dim .country, .real [data-mode="city"] .country { fill: transparent; stroke: #ffffff9c; }
+.real [data-mode="continent"] .continent.choice .country { fill: transparent; stroke: #ffffff70; }
+.real .continent.dim .country { fill: #0a1836a6; stroke: #ffffff3d; }
+.real [data-mode="city"] .country { fill: #0a183680; stroke: #ffffff55; }
+.real [data-mode="continent"] .continent:not(.dim):hover .country, .real [data-mode="country"] .continent.active .country:hover { fill: #ffffff40; filter: none; }
+.real [data-mode="country"] .country.choice { fill: #ffffff52; stroke: #fff; stroke-width: 2.4; }
+.real .worldmap .continent.wrong .country, .real .worldmap .country.wrong { fill: #5b4a55c4; }
+.real .worldmap .continent.right .country, .real .worldmap .country.right { fill: #35d77bb0; }
+.real .worldmap .continent.glow .country, .real .worldmap .country.glow { fill: #ffd34ec4; }
+.real .worldmap .country.visited { fill: #ffc93c8c; stroke: #ffe9a8; }
+.real .outline { fill: none; stroke: var(--gold); stroke-width: 4.5; }
+.real .region { stroke: #fff; stroke-width: 1.1; fill-opacity: .26; }
+.real .region:hover { fill-opacity: .5; filter: none; }
+.real .region.wrong { fill: #453842; fill-opacity: .72; }
+.real .region.right { fill-opacity: .7; }
+.real .region.glow { fill: var(--gold); fill-opacity: .75; }
+#map-look { background: linear-gradient(#ffe48a, #f7b928); box-shadow: 0 3px 0 #b27a08; font-size: 1.35rem; }
+#map-credit { display: none; position: absolute; right: 8px; bottom: 4px; padding: 0 6px; border-radius: 6px; background: #0a183699; color: #fff; font-size: 10px; pointer-events: none; }
+.map-host.real ~ #map-credit { display: block; }
+.cross text { font: 700 14px 'Fredoka', 'Rounded Greek', system-ui, sans-serif; fill: var(--ink); stroke: #fff; stroke-width: 4px; paint-order: stroke; stroke-linejoin: round; }
 .tag { cursor: pointer; }
 .tag rect { fill: #fff; stroke: var(--ink); stroke-width: 2; }
 .tag text { font: 700 13px 'Fredoka', 'Rounded Greek', system-ui, sans-serif; fill: var(--ink); }

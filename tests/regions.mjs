@@ -18,7 +18,7 @@ async function worker() {
     for (const [mode, level] of [['blind', 3], ['blind', 5], ['clues', 3]]) {
       // Open the saved game directly at the city step of letter i.
       const name = await page.evaluate(([i, mode, level]) => {
-        localStorage.setItem('swa', JSON.stringify({ lang: 'el', age: '10-12', level, mode, sound: false }));
+        localStorage.setItem('swa', JSON.stringify({ lang: 'el', age: '10-12', level, mode, sound: false, real: i % 2 === 1 }));
         localStorage.setItem('swa-mission', JSON.stringify({ mode, practice: false, letters: [{ ...window.LETTERS[i], message: 0 }], index: 0, step: 2, stepWrong: 0, letterWrong: 0, letterScore: 0, score: 0, stars: 0, correct: 0, wrong: 0, delivered: [], tried: [] }));
         return window.LETTERS[i].city;
       }, [i, mode, level]);
@@ -48,6 +48,12 @@ async function worker() {
       if (mode === 'blind' && spots.wrong) {
         await page.mouse.click(...spots.wrong);
         const s = await state();
+        // An area without a city from the game shows its own name.
+        const named = await page.evaluate(([x, y]) => {
+          const g = window.__game, m = g.state.misses[0], n = m && window.REGIONS[g.state.letters[0].country][m.region].name;
+          return !n || document.querySelector('.cross text')?.textContent === n[1];
+        }, spots.wrong);
+        if (!named) problems.push(`${name} L${level}: name of the wrong area not shown`);
         if (s.wrong !== 1 || s.locked) problems.push(`${name} L${level}: empty wrong region not counted`);
         await page.mouse.click(...spots.wrong);
         if ((await state()).wrong !== 1) problems.push(`${name} L${level}: same wrong region counted twice`);

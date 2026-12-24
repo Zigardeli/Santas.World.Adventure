@@ -79,10 +79,33 @@ async function mission(page, { lang, mode, practice, age, level, letters, viaMap
       const names = await page.evaluate(() => document.querySelectorAll('#map .tag, #map .pin').length);
       if (mode === 'blind') check(names === 0, `${tag} ${step}: the mystery map shows names or dots`);
       const useMap = mode === 'blind' || level === 5 || viaMap;
+      // The answer is in the letter; the tip stays closed until asked for.
+      const help = await page.evaluate(step => {
+        const g = window.__game, l = g.state.letters[g.state.index], I = window.I18N, c = window.COUNTRIES[l.country];
+        const name = step === 'continent' ? I.continent(c.continent) : step === 'country' ? I.country(l.country) : I.city(c.cities.find(x => x.name === l.city));
+        const said = I.lang === 'en' ? name : window.IN_PLACE.el[g.answer];
+        return { name, inLetter: document.querySelector('#letter .words').textContent.includes(said), lines: document.querySelectorAll('#letter .line').length, open: !!document.querySelector('#clue .clue-text') };
+      }, step);
+      check(!help.open && help.lines === 3, `${tag} ${step}: tip open too early or letter incomplete`);
+      check(help.inLetter === (mode === 'blind'), `${tag} ${step}: letter ${help.inLetter ? 'gives away' : 'does not say'} "${help.name}"`);
+      if (i % 2 === 0) {
+        await click('[data-act="tip"]');
+        const tip = await page.evaluate(() => ({ text: document.querySelector('#clue .clue-text')?.textContent || '', marked: document.querySelectorAll('.line.look').length }));
+        check(tip.marked === 1 && (mode === 'blind' ? tip.text.includes(help.name) : tip.text.length > 20), `${tag} ${step}: tip is wrong`);
+        if (label && i === 0) await shot(page, `${label}-${step}-tip`);
+      }
+      if (i === 1) await click('[data-act="maplook"]');
       const before = await page.evaluate(() => window.__game.state.wrong);
       if (useMap) await answerOnMap(page, step, wrong, touch); else await click(`[data-choice="${wrong}"]`);
       await page.waitForTimeout(350);
       check(await page.evaluate(() => window.__game.state.wrong) === before + 1, `${tag} ${step}: wrong pick "${wrong}" not counted (for ${right})`);
+      if (step === 'city') {
+        const seen = await page.evaluate(n => { // the name of a wrong city must be readable on the map
+          const c = window.COUNTRIES[window.__game.state.letters[window.__game.state.index].country].cities.find(x => x.name === n);
+          return [...document.querySelectorAll('#map .pin.wrong text')].some(x => x.textContent === window.I18N.city(c) && x.getBoundingClientRect().width > 0);
+        }, wrong);
+        check(seen, `${tag}: name of wrong city "${wrong}" not shown`);
+      }
       if (label && i === 0) await shot(page, `${label}-${step}-wrong`);
       if (practice) await click('[data-act="showme"]');
       if (useMap) await answerOnMap(page, step, right, touch); else await click(`[data-choice="${right}"]`);

@@ -16,7 +16,7 @@
     5: { mapOnly: true, clue: 1, initialAfter: 99, glowAfter: 5, labels: false, mult: 2, reach: .045, dotsAfter: 5 },
   };
   const STEPS = ['continent', 'country', 'city'];
-  const KEEP_SOUND = ['zoomin', 'zoomout', 'recentre'];
+  const KEEP_SOUND = ['zoomin', 'zoomout', 'recentre', 'maplook'];
 
   const $ = sel => document.querySelector(sel);
   const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -42,6 +42,7 @@
     level: LEVELS[saved.level] ? saved.level : 2,
     mode: saved.mode === 'blind' ? 'blind' : 'clues',
     practice: !!saved.practice,
+    real: !!saved.real,
     sound: saved.sound !== false,
     best: saved.best || 0,
     visited: Array.isArray(saved.visited) ? saved.visited : [],
@@ -52,7 +53,7 @@
   let map, album, game, timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const stopTimers = () => { timers.forEach(clearTimeout); timers = []; };
-  const saveMission = () => store.set('swa-mission', { ...game, tried: [], choices: null, locked: false });
+  const saveMission = () => store.set('swa-mission', { ...game, tried: [], misses: [], choices: null, locked: false });
   function savedMission() {
     const m = store.get('swa-mission');
     const ok = m && Array.isArray(m.letters) && Array.isArray(m.delivered) && m.letters[m.index]
@@ -86,6 +87,7 @@
     const screen = active();
     if (screen === 'title') $('#resume').hidden = !savedMission();
     if (screen === 'setup') renderSetup();
+    renderMapButton();
     if (screen === 'game' && game && !game.locked) renderStep();
     if (screen === 'album') renderAlbum();
   }
@@ -169,7 +171,7 @@
   const label = (step, name) => step === 'continent' ? I.continent(name) : step === 'country' ? I.country(name) : I.city(cityData(letter().country, name));
 
   function prepareStep() {
-    Object.assign(game, { tried: [], locked: false });
+    Object.assign(game, { tried: [], misses: [], tip: false, locked: false });
     say('');
     buildChoices();
     renderStep();
@@ -195,20 +197,13 @@
     $('#letter').innerHTML = `
       <div class="stamp">${window.Art.santa('head')}<small>${t('northPole')}</small></div>
       <p class="dear">${t('dear')}</p>
-      <p>${t('name', { child })} ${L(window.MESSAGES[l.message])}</p>
+      <p class="words">${t('name', { child })} ${letterLines().map((x, i) => `<span class="line ${i < game.step ? 'found' : ''}" data-line="${i}">${x}</span>`)[blind() ? 'reverse' : 'slice']().join(' ')} ${L(window.MESSAGES[l.message])}</p>
       <p class="love">${t('love', { child })}</p>
       <ol class="address">${STEPS.map((s, i) => `
         <li class="${i < game.step ? 'done' : i === game.step ? 'now' : ''}"><small>${t(s)}</small><b>${i < game.step ? (i === 1 ? flag(l.country) : '') + names[i] : '?'}</b></li>`).join('')}
       </ol>`;
 
-    const data = step === 'continent' ? window.CONTINENTS[c.continent] : step === 'country' ? c : cityData(l.country, l.city);
-    const quote = I.lang === 'el' ? ['«', '»'] : ['“', '”'];
-    const body = blind()
-      ? `<span class="tag-label">${t('target')}</span><p class="target">${names[game.step]}</p>`
-      : `<span class="tag-label">${t('clue')}</span><p>${quote[0]}${L(data.clue)[level.clue]}${quote[1]}</p>${game.stepWrong >= level.initialAfter ? `<em>${t('starts', { x: names[game.step][0] })}</em>` : ''}`;
-    $('#clue').className = 'clue' + (blind() ? ' blind' : '');
-    $('#clue').innerHTML = `<div class="clue-face">${window.Art.elf('head')}</div><div class="clue-text">${body}</div>
-      <button class="round listen" data-act="listen" aria-label="${t('listen')}" title="${t('listen')}">👂</button>`;
+    renderTip();
 
     const where = blind() ? (step === 'city' ? 'useArea' : 'useBlind') : level.mapOnly ? (step === 'city' ? 'useDots' : 'useMap') : 'useBoth';
     $('#ask').innerHTML = `<b>${t('step', { n: game.step + 1 })}</b> ${AGES[prefs.age].young || blind() ? t('young' + cap(step)) : t('ask' + cap(step), { child, place: names[game.step - 1] })} <span>${t(where)}</span>`;
@@ -221,6 +216,31 @@
     drawMap();
     updateHud();
     applyHelp();
+  }
+
+  // What the letter says about the continent, the country and the city (in this order).
+  function letterLines() {
+    const l = letter(), c = country(), places = [c.continent, l.country, l.city], hard = LEVELS[prefs.level].clue;
+    if (!blind()) return stepData().map(d => L(d.clue)[hard]);
+    const lines = L(window.HOME_LINES[l.message % window.HOME_LINES.length]);
+    return places.map((p, i) => lines[2 - i].replace('{x}', `<b>${window.IN_PLACE[I.lang]?.[p] || label(STEPS[i], p)}</b>`));
+  }
+  const stepData = () => [window.CONTINENTS[country().continent], country(), cityData(letter().country, letter().city)];
+
+  // The elf's tip stays closed until the player asks for it. It also marks the right line in the letter.
+  function renderTip() {
+    const box = $('#clue'), name = label(stepName(), answer()), level = LEVELS[prefs.level];
+    box.className = 'clue ' + (game.tip ? 'open' : 'closed') + (blind() ? ' blind' : '');
+    const listen = `<button class="round listen" data-act="listen" aria-label="${t('listen')}" title="${t('listen')}">👂</button>`;
+    document.querySelectorAll('#letter .line').forEach(n => n.classList.toggle('look', game.tip && +n.dataset.line === game.step));
+    if (!game.tip) {
+      box.innerHTML = `<button class="tip-btn ${game.stepWrong ? 'glow' : ''}" data-act="tip">${t('tip')}</button>${listen}`;
+      return;
+    }
+    const quote = I.lang === 'el' ? ['«', '»'] : ['“', '”'];
+    box.innerHTML = `<div class="clue-face">${window.Art.elf('head')}</div><div class="clue-text">${blind()
+      ? `<span class="tag-label">${t('target')}</span><p class="target">${name}</p>`
+      : `<span class="tag-label">${t('clue')}</span><p>${quote[0]}${L(stepData()[game.step].clue)[0]}${quote[1]}</p>${game.stepWrong >= level.initialAfter ? `<em>${t('starts', { x: name[0] })}</em>` : ''}`}</div>${listen}`;
   }
 
   function drawMap() {
@@ -249,8 +269,32 @@
         map.fly(c.bbox);
       }
     }
+    showPhotos();
+    if (blind() && step === 'city') addPins(game.tried, true);
     for (const name of game.tried) markOnMap(name, 'wrong');
+    for (const m of game.misses) showMiss(m);
   }
+
+  // Drawn map or real satellite pictures.
+  function showPhotos() {
+    map.setReal(prefs.real, [[], [country().continent], [country().continent, letter().country]][game.step]);
+  }
+  function renderMapButton() {
+    const b = $('#map-look'), name = t(prefs.real ? 'drawnMap' : 'realMap');
+    b.textContent = prefs.real ? '🎨' : '🌍';
+    b.title = name;
+    b.setAttribute('aria-label', name);
+  }
+
+  // Mystery map: a wrong area that has no city from the game. Shows the name of the area.
+  function showMiss({ at, region }) {
+    if (region !== null) map.region(region, 'wrong');
+    map.cross(at, regionName(region));
+  }
+  const regionName = i => {
+    const n = window.REGIONS[letter().country][i]?.name;
+    return n ? L({ en: n[0], el: n[1] }) : '';
+  };
 
   const addPins = (names, labels) => names.forEach(n => {
     const city = cityData(letter().country, n);
@@ -317,24 +361,42 @@
     const distances = c.cities.map(x => ({ city: x, km: kmBetween(info.lonlat, [x.lon, x.lat]) })).sort((a, b) => a.km - b.km);
     const target = distances.find(d => d.city.name === l.city), nearest = distances[0];
     const home = regionOf(l.city), atHome = info.region === home;
+    if (info.pin === l.city) return correct(l.city);
     const closestHere = distances.find(d => regionOf(d.city.name) === home) === target;
     // Up to level 3 the right area is enough; after that the tap must also be close to the city.
     if (atHome && closestHere && prefs.level <= 3) return correct(l.city);
     // A finger is not a needle: always allow about 16 pixels.
     if (nearest === target && target.km <= Math.max(reach, info.km * 16)) return correct(l.city);
-    if (info.region !== null && map.regionHas(info.region, 'wrong')) return;
-    if (nearest.km > reach && info.country !== l.country) {
+    // The city that was picked: a dot, else the city of the tapped area, else one very close to the tap.
+    const inArea = info.region !== null && !atHome && window.REGIONS[l.country][info.region].cities;
+    const picked = info.pin || (inArea ? inArea[0] : nearest !== target && nearest.km <= reach && !atHome && info.region === null ? nearest.city.name : null);
+    if (picked ? game.tried.includes(picked) : info.region !== null && map.regionHas(info.region, 'wrong')) return;
+    if (!picked && nearest.km > reach && info.country !== l.country) {
       return say(info.country ? t('otherCountry', { place: I.country(info.country), now: I.country(l.country) }) : t('sea', { now: I.country(l.country) }), 'info');
     }
-    map.cross(info.lonlat);
     const temp = t(target.km < reach * 2.2 ? 'hot' : target.km < reach * 5 ? 'warm' : 'cold');
     const i = direction(info.lonlat, [target.city.lon, target.city.lat]);
     const km = target.km < 95 ? Math.max(10, Math.round(target.km / 10) * 10) : Math.round(target.km / 50) * 50;
     const go = head => AGES[prefs.age].young ? t('blindYoung', { temp: head, dir: t('arrows')[i] }) : t('blindFar', { temp: head, km, dir: t('dirs')[i] });
-    if (atHome && closestHere) return say(go(t('rightArea')), 'info');
-    if (info.region !== null && !atHome) map.region(info.region, 'wrong');
-    const near = nearest !== target && nearest.km < reach * .6 ? t('near', { place: I.city(nearest.city) }) + ' ' : '';
-    wrong(near + go(temp));
+    if (atHome && closestHere && !picked) {
+      map.cross(info.lonlat);
+      return say(go(t('rightArea')), 'info');
+    }
+    // Always show the name of what was picked, on the map and in Santa's answer.
+    let place;
+    if (picked) {
+      game.tried.push(picked);
+      map.pins.find(p => p.id === picked)?.node.classList.remove('nolabel');
+      addPins([picked], true);
+      markOnMap(picked, 'wrong');
+      place = I.city(cityData(l.country, picked));
+    } else {
+      const miss = { at: info.lonlat, region: info.region };
+      game.misses.push(miss);
+      showMiss(miss);
+      place = regionName(info.region);
+    }
+    wrong((place ? t('near', { place }) + ' ' : '') + go(temp));
   }
 
   // Index into the eight compass directions (0 = east, counter-clockwise), as seen on the map.
@@ -360,7 +422,6 @@
   }
 
   function wrong(text) {
-    const level = LEVELS[prefs.level];
     game.stepWrong++;
     game.letterWrong++;
     game.wrong++;
@@ -368,7 +429,7 @@
     say(text, 'no');
     // Update in place: redrawing the map would undo the child's zoom.
     document.querySelectorAll('[data-choice]').forEach(b => { b.disabled = game.tried.includes(b.dataset.choice); });
-    if (!blind() && game.stepWrong === level.initialAfter) $('.clue-text').insertAdjacentHTML('beforeend', `<em>${t('starts', { x: label(stepName(), answer())[0] })}</em>`);
+    renderTip();
     updateHud();
     applyHelp();
     saveMission();
@@ -494,6 +555,7 @@
     const all = destinations(), found = all.filter(d => prefs.visited.includes(d.city.name));
     album ||= new window.WorldMap($('#album-map'), info => { if (info.pin) openCard(info.pin); });
     album.clear();
+    album.setReal(prefs.real);
     for (const d of found) { album.country(d.name, 'visited'); album.present(d.city); }
     album.fly([-168, -58, 180, 78], 0);
     $('#album-count').innerHTML = t('albumText', { n: found.length, all: all.length });
@@ -527,12 +589,14 @@
     settings,
     close: closeOverlay,
     sound: () => { prefs.sound = window.Sound.enabled = !prefs.sound; if (!prefs.sound) window.Reader.stop(); persist(); document.querySelectorAll('[data-act="sound"]').forEach(b => { b.textContent = prefs.sound ? '🔊' : '🔇'; }); },
+    tip: () => { if (game.locked) return; game.tip = true; renderTip(); },
     showme: () => { if (game.locked) return; game.revealed = true; applyHelp(); },
-    listen: () => read([$('#letter > p:nth-of-type(2)'), $('#clue .clue-text p'), $('#clue em'), $('#ask')].map(n => n ? n.innerHTML : '').join('. ')),
+    listen: () => read([$('#letter .words'), $('#clue .clue-text p'), $('#clue em'), $('#ask')].map(n => n ? n.innerHTML : '').join('. ')),
     listenfact: b => read(factText(destinations().find(d => d.city.name === b.dataset.city).city)),
     zoomin: () => map.zoom(1 / 1.5),
     zoomout: () => map.zoom(1.5),
     recentre: () => map.fly(map.target, 600),
+    maplook: () => { prefs.real = !prefs.real; persist(); renderMapButton(); showPhotos(); },
   };
 
   document.addEventListener('click', e => {
@@ -564,6 +628,7 @@
       // Apply straight away, unless an answer is already being celebrated.
       if (game.locked) return updateHud();
       game.tried = [];
+      game.misses = [];
       buildChoices();
       renderStep();
       say(t('nowPlaying', { n: level, name: t('l' + level) }), 'info');

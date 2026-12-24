@@ -60,10 +60,12 @@
     <div class="map-wrap">
       <div id="map" class="map-host"></div>
       <div id="compass"></div>
+      <small id="map-credit">NASA Blue Marble</small>
       <div class="zoom">
         <button class="round" data-act="zoomin" data-i18n-label="zoomIn">➕</button>
         <button class="round" data-act="zoomout" data-i18n-label="zoomOut">➖</button>
         <button class="round" data-act="recentre" data-i18n-label="recentre">🎯</button>
+        <button class="round" id="map-look" data-act="maplook"></button>
       </div>
       <div id="say" aria-live="polite"></div>
     </div>
@@ -98,6 +100,7 @@
   <script src="js/data/letters.js"></script>
   <script src="js/data/flags.js"></script>
   <script src="js/data/regions.js"></script>
+  <script src="js/data/satellite.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/landmarks.js"></script>
   <script src="js/art.js"></script>

@@ -31,6 +31,11 @@
         const y = project(0, lat)[1];
         el('line', { x1: 0, x2: 36000, y1: y, y2: y, class: lat ? '' : 'equator' }, grid);
       }
+      // Real satellite pictures, under everything else. Loaded only when the player asks for them.
+      this.photos = document.createElement('div');
+      this.photos.className = 'photos';
+      host.appendChild(this.photos);
+      this.shown = [];
       // Shallow water around every coast. It is slow to paint, so it has its own layer and hides while the map moves.
       this.coast = el('svg', { class: 'coast', 'aria-hidden': 'true' }, host);
       el('path', { d: window.WORLD_MAP.map(c => Object.values(c.parts).join('')).join(''), class: 'shallows' }, this.coast);
@@ -62,6 +67,27 @@
       new ResizeObserver(() => this.fly(this.target, 0)).observe(host);
     }
 
+    // Switches between the drawn map and real satellite pictures. `places`: continent or country to show in detail.
+    setReal(on, places = []) {
+      this.host.classList.toggle('real', on);
+      const wanted = !on ? [] : [['world', 0], ['world', -36000], ['world', 36000],
+        ...places.map(p => [p.toLowerCase().replace(/\W+/g, '-'), 0])].filter(([name]) => window.SATELLITE[name]);
+      const id = ([name, shift]) => name + shift;
+      this.shown = this.shown.filter(s => wanted.some(w => id(w) === s.id) || s.img.remove());
+      for (const w of wanted) {
+        if (this.shown.some(s => s.id === id(w))) continue;
+        const [name, shift] = w, img = new Image();
+        img.alt = '';
+        img.draggable = false;
+        img.onload = () => img.classList.add('ready');
+        // The one-file build carries the pictures inside the page.
+        img.src = window.SATELLITE_FILES?.[name] || `img/satellite/${name}.webp`;
+        this.photos.appendChild(img);
+        this.shown.push({ id: id(w), img, box: window.SATELLITE[name], shift });
+      }
+      this.apply();
+    }
+
     size() { return [this.host.clientWidth || 800, this.host.clientHeight || 500]; }
 
     viewFor(bbox) {
@@ -78,8 +104,8 @@
       v.w = Math.min(Math.max(v.w, 300), Math.max(this.viewFor(WORLD).w, 36000));
       v.cx = Math.min(Math.max(v.cx, 0), 36000);
       v.cy = Math.min(Math.max(v.cy, 1000), MAX_Y - 2000);
-      const h = v.w * ph / pw;
-      const box = `${v.cx - v.w / 2} ${v.cy - h / 2} ${v.w} ${h}`;
+      const h0 = v.w * ph / pw;
+      const box = `${v.cx - v.w / 2} ${v.cy - h0 / 2} ${v.w} ${h0}`;
       if (box !== this.box) {
         this.box = box;
         this.svg.setAttribute('viewBox', box);
@@ -88,6 +114,9 @@
         this.settle = setTimeout(() => { this.coast.setAttribute('viewBox', this.box); this.coast.classList.remove('moving'); }, 160);
       }
       const k = v.w / pw, small = pw < 520 ? .8 : 1;
+      for (const { img, box: [x, y, w, h], shift } of this.shown) {
+        img.style.transform = `translate(${(x + shift - v.cx + v.w / 2) / k}px, ${(y - v.cy + h0 / 2) / k}px) scale(${w / k / 1000}, ${h / k / 1000})`;
+      }
       this.separateTags(k, small);
       for (const i of this.items) i.node.setAttribute('transform', `translate(${i.x} ${i.y + (i.dy || 0) * k}) scale(${i.half ? k * small : k})`);
     }
@@ -262,9 +291,11 @@
       this.apply();
     }
 
-    // A small cross where the player tapped, and a present on a visited city.
-    cross([lon, lat]) {
-      this.item(this.fxLayer, lon, lat, 'cross', 'cross', 'fx').node.innerHTML = '<path d="M-8 -8L8 8M8 -8L-8 8"/>';
+    // A small cross where the player tapped, with a name if there is one; and a present on a visited city.
+    cross([lon, lat], text) {
+      const { node } = this.item(this.fxLayer, lon, lat, 'cross', 'cross', 'fx');
+      node.innerHTML = '<path d="M-8 -8L8 8M8 -8L-8 8"/>';
+      if (text) el('text', { y: 26, 'text-anchor': 'middle' }, node).textContent = text;
       this.apply();
     }
     present(city) {
