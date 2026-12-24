@@ -199,7 +199,7 @@
           'It was opened in 1886.', 'Τα εγκαίνιά του έγιναν το 1886.')),
         ci('Los Angeles', 'Λος Άντζελες', 34.0522, -118.2437, 'r'), ci('Chicago', 'Σικάγο', 41.8781, -87.6298, 't'), ci('Miami', 'Μαϊάμι', 25.7617, -80.1918, 'l'), ci('Houston', 'Χιούστον', 29.7604, -95.3698, 't'),
       ]),
-    'Canada': co('North America', 'Καναδάς', [-128, 42, -55, 62],
+    'Canada': co('North America', 'Καναδάς', [-134, 42, -55, 62],
       ['My flag has a red maple leaf.', 'My country is the second biggest in the world, and we love maple syrup.'],
       ['Η σημαία μου έχει ένα κόκκινο φύλλο σφενδάμου.', 'Η χώρα μου είναι η δεύτερη μεγαλύτερη του κόσμου και αγαπάμε το σιρόπι σφενδάμου.'],
       'Canada has more lakes than almost any other country.', 'Ο Καναδάς έχει πάρα πολλές λίμνες, σχεδόν όσες καμία άλλη χώρα.', [
@@ -208,7 +208,7 @@
           ['Η πόλη μου είναι η μεγαλύτερη της χώρας και έχει τον πανύψηλο πύργο CN.', 'Από την πόλη μου, στη λίμνη Οντάριο, πας εύκολα στους καταρράκτες του Νιαγάρα.'],
           "Toronto is Canada's biggest city. The CN Tower is more than 550 metres tall!", 'Το Τορόντο είναι η μεγαλύτερη πόλη του Καναδά. Ο πύργος CN ξεπερνά τα 550 μέτρα!',
           "Canada's capital is Ottawa, not Toronto.", 'Πρωτεύουσα του Καναδά είναι η Οτάβα και όχι το Τορόντο.')),
-        ci('Vancouver', 'Βανκούβερ', 49.2827, -123.1207, 'r'), ci('Montreal', 'Μόντρεαλ', 45.5017, -73.5673, 'r'), ci('Ottawa', 'Οτάβα', 45.4215, -75.6972, 't'), ci('Calgary', 'Κάλγκαρι', 51.0447, -114.0719, 't'),
+        ci('Vancouver', 'Βανκούβερ', 49.2827, -123.1207, 'r'), ci('Montreal', 'Μόντρεαλ', 45.5017, -73.5673, 'r'), ci('Winnipeg', 'Γουίνιπεγκ', 49.8951, -97.1384, 'b'), ci('Calgary', 'Κάλγκαρι', 51.0447, -114.0719, 't'),
       ]),
     'Mexico': co('North America', 'Μεξικό', [-117.5, 14.5, -86.5, 32.8],
       ['We eat tacos and wear big sombrero hats in my country!', 'The Maya and the Aztecs built pyramids in my country.'],

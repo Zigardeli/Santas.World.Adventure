@@ -223,13 +223,21 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
 [data-mode="continent"] .continent.choice .country { stroke: var(--c); }
 [data-mode="country"] .continent.active .country:hover { filter: brightness(1.12); cursor: pointer; }
 [data-mode="country"] .country.choice { fill: #fffdf3; stroke: var(--red); stroke-width: 2; }
-[data-mode="city"] .country.choice { fill: #d9f7d2; stroke: var(--green); stroke-width: 2.2; }
+[data-mode="city"] .country { fill: #e4e2d6; stroke: #b3b3a8; }
+[data-mode="city"] .country.choice { opacity: 0; }
+.outline { fill: var(--green); stroke: var(--green); stroke-width: 5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .worldmap .continent.wrong .country, .worldmap .country.wrong { fill: #c9b8bd; }
 .worldmap .continent.right .country, .worldmap .country.right { fill: #46c97c; }
 .worldmap .continent.glow .country, .worldmap .country.glow { fill: var(--gold); animation: glow .9s ease-in-out infinite alternate; }
 @keyframes glow { to { fill: #ff9f1c; } }
 
 .worldmap .country.visited { fill: #ffc93c; stroke: #a86a00; stroke-width: 1.4; }
+.region { stroke: #fff; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; cursor: pointer; transition: fill .3s; }
+.region.c0 { fill: #ffe38f; } .region.c1 { fill: #b4e3a1; } .region.c2 { fill: #ffbf9b; } .region.c3 { fill: #d5c5f7; } .region.c4 { fill: #f9b4cb; } .region.c5 { fill: #e9f3b0; }
+.region:hover { filter: brightness(1.06); }
+.region.wrong { fill: #b9b3bb; }
+.region.right { fill: #46c97c; }
+.region.glow { animation: glow .9s ease-in-out infinite alternate; }
 .tag { cursor: pointer; }
 .tag rect { fill: #fff; stroke: var(--ink); stroke-width: 2; }
 .tag text { font: 700 13px 'Fredoka', 'Rounded Greek', system-ui, sans-serif; fill: var(--ink); }

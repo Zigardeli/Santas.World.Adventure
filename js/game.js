@@ -210,7 +210,7 @@
     $('#clue').innerHTML = `<div class="clue-face">${window.Art.elf('head')}</div><div class="clue-text">${body}</div>
       <button class="round listen" data-act="listen" aria-label="${t('listen')}" title="${t('listen')}">👂</button>`;
 
-    const where = blind() ? 'useBlind' : level.mapOnly ? (step === 'city' ? 'useDots' : 'useMap') : 'useBoth';
+    const where = blind() ? (step === 'city' ? 'useArea' : 'useBlind') : level.mapOnly ? (step === 'city' ? 'useDots' : 'useMap') : 'useBoth';
     $('#ask').innerHTML = `<b>${t('step', { n: game.step + 1 })}</b> ${AGES[prefs.age].young || blind() ? t('young' + cap(step)) : t('ask' + cap(step), { child, place: names[game.step - 1] })} <span>${t(where)}</span>`;
 
     $('#choices').innerHTML = (game.choices || []).map(name => `
@@ -244,6 +244,7 @@
         map.fly(window.CONTINENTS[c.continent].bbox);
       } else {
         map.country(letter().country, 'choice');
+        map.showRegions(letter().country, c.continent);
         if (!blind()) addPins(choices || c.cities.map(x => x.name), level.labels);
         map.fly(c.bbox);
       }
@@ -267,10 +268,15 @@
     }
   }
 
+  // Index of the region that holds a city of the current country.
+  const regionOf = name => window.REGIONS[letter().country].findIndex(r => r.cities && r.cities.includes(name));
+
   function markOnMap(name, cls) {
     const step = stepName();
     if (step === 'continent') map.continent(name, cls);
     else if (step === 'country') map.country(name, cls, country().continent);
+    // A region shared with the answer must not be crossed out.
+    else if (cls !== 'wrong' || regionOf(name) !== regionOf(answer())) map.region(regionOf(name), cls);
     map.mark(name, cls);
   }
 
@@ -286,7 +292,10 @@
     const step = stepName(), choices = game.choices, c = country();
     if (step === 'city') {
       if (blind()) return tapMystery(info);
-      return info.pin ? answerWith(info.pin) : say(t('tapDots'), 'info');
+      // A tap anywhere in a coloured area counts for the only city offered there.
+      const inside = info.region === null ? [] : map.pins.map(p => p.id).filter(n => regionOf(n) === info.region);
+      const picked = info.pin || (inside.length === 1 && inside[0]);
+      return picked ? answerWith(picked) : say(t('tapDots'), 'info');
     }
     const name = info.tag || info[step];
     if (!name) return;
@@ -307,17 +316,25 @@
     const reach = LEVELS[prefs.level].reach * kmBetween([w, s], [e, n]);
     const distances = c.cities.map(x => ({ city: x, km: kmBetween(info.lonlat, [x.lon, x.lat]) })).sort((a, b) => a.km - b.km);
     const target = distances.find(d => d.city.name === l.city), nearest = distances[0];
+    const home = regionOf(l.city), atHome = info.region === home;
+    const closestHere = distances.find(d => regionOf(d.city.name) === home) === target;
+    // Up to level 3 the right area is enough; after that the tap must also be close to the city.
+    if (atHome && closestHere && prefs.level <= 3) return correct(l.city);
     // A finger is not a needle: always allow about 16 pixels.
     if (nearest === target && target.km <= Math.max(reach, info.km * 16)) return correct(l.city);
+    if (info.region !== null && map.regionHas(info.region, 'wrong')) return;
     if (nearest.km > reach && info.country !== l.country) {
       return say(info.country ? t('otherCountry', { place: I.country(info.country), now: I.country(l.country) }) : t('sea', { now: I.country(l.country) }), 'info');
     }
     map.cross(info.lonlat);
     const temp = t(target.km < reach * 2.2 ? 'hot' : target.km < reach * 5 ? 'warm' : 'cold');
     const i = direction(info.lonlat, [target.city.lon, target.city.lat]);
-    const near = nearest !== target && nearest.km < reach * .6 ? t('near', { place: I.city(nearest.city) }) + ' ' : '';
     const km = target.km < 95 ? Math.max(10, Math.round(target.km / 10) * 10) : Math.round(target.km / 50) * 50;
-    wrong(near + (AGES[prefs.age].young ? t('blindYoung', { temp, dir: t('arrows')[i] }) : t('blindFar', { temp, km, dir: t('dirs')[i] })));
+    const go = head => AGES[prefs.age].young ? t('blindYoung', { temp: head, dir: t('arrows')[i] }) : t('blindFar', { temp: head, km, dir: t('dirs')[i] });
+    if (atHome && closestHere) return say(go(t('rightArea')), 'info');
+    if (info.region !== null && !atHome) map.region(info.region, 'wrong');
+    const near = nearest !== target && nearest.km < reach * .6 ? t('near', { place: I.city(nearest.city) }) + ' ' : '';
+    wrong(near + go(temp));
   }
 
   // Index into the eight compass directions (0 = east, counter-clockwise), as seen on the map.

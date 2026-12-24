@@ -1,6 +1,6 @@
 {
   "private": true,
   "description": "Build-time tools only; the game itself has no dependencies.",
-  "scripts": { "build:map": "node build-map.mjs", "build:single": "node build-single.mjs" },
-  "devDependencies": { "circle-flags": "^2.0.0", "topojson-client": "^3.1.0", "world-atlas": "^2.0.2", "world-countries": "^5.1.0" }
+  "scripts": { "build:map": "node build-map.mjs", "build:regions": "node build-regions.mjs", "build:single": "node build-single.mjs" },
+  "devDependencies": { "circle-flags": "^2.0.0", "topojson-client": "^3.1.0", "topojson-server": "^3.0.1", "topojson-simplify": "^3.0.3", "world-atlas": "^2.0.2", "world-countries": "^5.1.0" }
 }

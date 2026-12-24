@@ -49,6 +49,7 @@
           el('path', { d, class: 'country', 'data-country': country.name, 'data-continent': continent }, this.groups[continent]);
         }
       }
+      this.regionLayer = el('g', { class: 'regions' }, this.svg);
       this.tagLayer = el('g', {}, this.svg);
       this.pinLayer = el('g', {}, this.svg);
       this.fxLayer = el('g', { class: 'fx' }, this.svg);
@@ -186,7 +187,7 @@
     tap(px, py) {
       const hit = document.elementFromPoint(px, py);
       const tag = hit && hit.closest('[data-tag]');
-      const path = hit && hit.closest('path.country');
+      const path = hit && hit.closest('path.country, path.region');
       let pin = null, best = 26;
       const r = this.svg.getBoundingClientRect(), k = this.view.w / r.width;
       const [mx, my] = this.toMap(px, py);
@@ -199,6 +200,7 @@
         tag: tag && tag.dataset.kind === 'area' ? tag.dataset.tag : null,
         country: path && path.dataset.country,
         continent: path && path.dataset.continent,
+        region: path && path.dataset.region ? +path.dataset.region : null,
         lonlat: unproject(mx, my),
         km: k / 100 * 111, // kilometres per screen pixel, near enough for tolerance checks
       });
@@ -208,7 +210,7 @@
     clear() {
       this.svg.removeAttribute('data-mode');
       this.svg.querySelectorAll('.choice,.right,.wrong,.glow,.dim,.active,.visited').forEach(n => n.classList.remove('choice', 'right', 'wrong', 'glow', 'dim', 'active', 'visited'));
-      this.tagLayer.textContent = this.pinLayer.textContent = this.fxLayer.textContent = '';
+      this.regionLayer.textContent = this.tagLayer.textContent = this.pinLayer.textContent = this.fxLayer.textContent = '';
       this.items = [];
       this.pins = [];
     }
@@ -216,10 +218,18 @@
     setMode(mode) { this.svg.dataset.mode = this.coast.dataset.mode = mode; }
     continent(name, cls) { this.groups[name].classList.add(cls); }
     country(name, cls, continent) {
-      this.svg.querySelectorAll(`path[data-country="${name}"]`).forEach(p => {
+      this.svg.querySelectorAll(`path.country[data-country="${name}"]`).forEach(p => {
         if (!continent || p.dataset.continent === continent) p.classList.add(cls);
       });
     }
+
+    // Coloured areas inside one country, so that its cities are easy to tell apart.
+    showRegions(country, continent) {
+      el('path', { d: window.REGIONS[country].map(r => r.d).join(''), class: 'outline' }, this.regionLayer);
+      this.regions = window.REGIONS[country].map((r, i) => el('path', { d: r.d, class: `region c${r.color}`, 'data-region': i, 'data-country': country, 'data-continent': continent }, this.regionLayer));
+    }
+    region(i, cls) { this.regions[i].classList.add(cls); }
+    regionHas(i, cls) { return this.regions[i].classList.contains(cls); }
 
     item(layer, lon, lat, id, cls, kind) {
       const [x, y] = project(lon, lat);
