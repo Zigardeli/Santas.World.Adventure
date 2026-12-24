@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Santa's World Adventure</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <noscript>Please switch on JavaScript to play Santa's World Adventure.</noscript>
+
+  <main id="title" class="screen active">
+    <div id="title-scene"></div>
+    <div class="snow" aria-hidden="true"></div>
+    <h1 class="logo"><span>Santa's</span> World Adventure</h1>
+    <div id="title-santa" class="bob"></div>
+    <button class="btn primary start" data-act="start">▶ START GAME</button>
+    <button class="round corner" data-act="sound"></button>
+  </main>
+
+  <section id="setup" class="screen">
+    <div class="snow" aria-hidden="true"></div>
+    <div class="setup-card">
+      <h2>How old are you?</h2>
+      <div id="ages" class="ages"></div>
+      <h2>Choose your level</h2>
+      <div id="levels" class="levels"></div>
+      <p class="how">Read a child's letter, find the <b>continent</b>, the <b>country</b> and the <b>city</b>, and Santa delivers the present!</p>
+      <div class="row">
+        <button class="btn" data-act="title">◀ Back</button>
+        <button class="btn primary" data-act="play">Start mission 🛷</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="game" class="screen">
+    <header class="hud">
+      <button class="round" data-act="home" aria-label="Home">🏠</button>
+      <div class="chip" title="Letter">✉️ <b id="h-letter"></b></div>
+      <div class="chip" title="Presents delivered">🎁 <b id="h-gifts"></b></div>
+      <div class="chip" title="Correct answers">✅ <b id="h-right"></b></div>
+      <div class="chip" title="Incorrect answers">🙈 <b id="h-wrong"></b></div>
+      <div class="chip gold" title="Score">⭐ <b id="h-score"></b></div>
+      <span class="spacer"></span>
+      <button class="chip level-btn" data-act="levels">⚙️ <b id="h-level"></b></button>
+      <button class="round" data-act="sound"></button>
+      <div id="bar" role="progressbar" aria-label="Mission progress" aria-valuemin="0" aria-valuemax="100"><div id="bar-fill"><span>🛷</span></div></div>
+    </header>
+    <div class="map-wrap">
+      <div id="map"></div>
+      <div class="zoom">
+        <button class="round" data-act="zoomin" aria-label="Zoom in">➕</button>
+        <button class="round" data-act="zoomout" aria-label="Zoom out">➖</button>
+        <button class="round" data-act="recentre" aria-label="Reset the map view">🎯</button>
+      </div>
+      <div id="say" aria-live="polite"></div>
+    </div>
+    <aside id="panel">
+      <article id="letter" class="letter"></article>
+      <div id="clue" class="clue"></div>
+      <div id="ask" class="ask"></div>
+      <div id="choices" class="choices"></div>
+    </aside>
+  </section>
+
+  <section id="final" class="screen">
+    <div class="snow" aria-hidden="true"></div>
+    <div id="final-confetti"></div>
+    <div id="final-content" class="setup-card"></div>
+  </section>
+
+  <div id="overlay"></div>
+
+  <script src="js/data/world-map.js"></script>
+  <script src="js/data/geo.js"></script>
+  <script src="js/data/letters.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
