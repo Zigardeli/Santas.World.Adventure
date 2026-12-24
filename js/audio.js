@@ -31,3 +31,26 @@
     },
   };
 })();
+
+// Read aloud with the device's own voices.
+window.Reader = {
+  stop() { try { speechSynthesis.cancel(); } catch { /* not supported */ } },
+  // Returns false when this device has no voice for the language.
+  speak(html, voiceTag) {
+    if (!('speechSynthesis' in window)) return false;
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    const text = div.textContent.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').replace(/\s+/g, ' ').trim();
+    const voices = speechSynthesis.getVoices(), base = voiceTag.slice(0, 2);
+    const voice = voices.find(v => v.lang.replace('_', '-') === voiceTag) || voices.find(v => v.lang.slice(0, 2) === base);
+    if (voices.length && !voice) return false;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voiceTag;
+    if (voice) u.voice = voice;
+    u.rate = .9;
+    this.stop();
+    speechSynthesis.speak(u);
+    return true;
+  },
+};
+if ('speechSynthesis' in window) speechSynthesis.getVoices(); // starts loading the voice list

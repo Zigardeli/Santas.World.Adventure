@@ -1,85 +1,159 @@
-// Game rules and screens. Geography lives in js/data/, drawing in map.js and art.js.
+// Game rules and screens. Geography and texts live in js/data/ and js/i18n.js, drawing in map.js and art.js.
 (function () {
+  const I = window.I18N, { t, pick: L } = I;
   const AGES = {
-    '6-7': { title: 'Little Elf', icon: '🧸', letters: 5, level: 1, young: true },
-    '8-9': { title: 'Junior Helper', icon: '🦌', letters: 6, level: 2 },
-    '10-12': { title: 'Master Explorer', icon: '🧭', letters: 8, level: 3, extraFacts: true },
+    '6-7': { title: 'age1', icon: '🧸', letters: 5, level: 1, young: true },
+    '8-9': { title: 'age2', icon: '🦌', letters: 6, level: 2 },
+    '10-12': { title: 'age3', icon: '🧭', letters: 8, level: 3, extraFacts: true },
   };
-  // glowAfter: mistakes before the right answer lights up. initialAfter: mistakes before "starts with…".
+  // clue: 0 easy, 1 hard. glowAfter: mistakes before the answer lights up. initialAfter: mistakes before "starts with…".
+  // Mystery map: reach = accepted distance as a share of the country's size, dotsAfter = misses before city dots appear.
   const LEVELS = {
-    1: { name: 'Very Easy', about: '2 continents, lots of help', continents: 2, countries: 3, cities: 4, clue: 'easy', initialAfter: 0, glowAfter: 1, labels: true, familiar: 4, mult: 1 },
-    2: { name: 'Easy', about: 'A few more places, some help', continents: 4, countries: 4, cities: 6, clue: 'easy', initialAfter: 1, glowAfter: 2, labels: true, familiar: 6, mult: 1.2 },
-    3: { name: 'Normal', about: 'All continents, less help', continents: 7, countries: 6, cities: 7, clue: 'hard', initialAfter: 2, glowAfter: 3, labels: true, familiar: 10, mult: 1.5 },
-    4: { name: 'Difficult', about: 'Many choices, no names on the map', continents: 7, countries: 9, cities: 99, clue: 'hard', initialAfter: 99, glowAfter: 4, labels: false, familiar: 10, mult: 1.8 },
-    5: { name: 'Explorer', about: 'Find everything on the map yourself!', mapOnly: true, clue: 'hard', initialAfter: 99, glowAfter: 5, labels: false, mult: 2 },
+    1: { continents: 2, countries: 3, cities: 4, clue: 0, initialAfter: 0, glowAfter: 1, labels: true, familiar: 5, mult: 1, reach: .13, dotsAfter: 1 },
+    2: { continents: 4, countries: 4, cities: 6, clue: 0, initialAfter: 1, glowAfter: 2, labels: true, familiar: 7, mult: 1.2, reach: .1, dotsAfter: 2 },
+    3: { continents: 7, countries: 6, cities: 7, clue: 1, initialAfter: 2, glowAfter: 3, labels: true, familiar: 11, mult: 1.5, reach: .08, dotsAfter: 3 },
+    4: { continents: 7, countries: 9, cities: 99, clue: 1, initialAfter: 99, glowAfter: 4, labels: false, familiar: 11, mult: 1.8, reach: .06, dotsAfter: 4 },
+    5: { mapOnly: true, clue: 1, initialAfter: 99, glowAfter: 5, labels: false, mult: 2, reach: .045, dotsAfter: 5 },
   };
   const STEPS = ['continent', 'country', 'city'];
-  const PRAISE = ['Great job!', 'Brilliant!', 'You found it!', 'Fantastic!', 'Ho ho ho! Yes!'];
-  const CHEER = ['Good try!', 'Nearly!', 'Keep going!', 'You can do it!'];
+  const KEEP_SOUND = ['zoomin', 'zoomout', 'recentre'];
 
   const $ = sel => document.querySelector(sel);
+  const cap = s => s[0].toUpperCase() + s.slice(1);
   const sample = list => list[Math.floor(Math.random() * list.length)];
   const shuffle = list => {
     const a = [...list];
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   };
+  const cityData = (country, name) => window.COUNTRIES[country].cities.find(c => c.name === name);
+  const shape = name => window.WORLD_MAP.find(c => c.name === name);
+  const flag = name => window.FLAGS[name] ? `<img class="flag" src="${window.FLAGS[name]}" alt="">` : '';
 
+  // ---------- saved data ----------
   const store = {
-    load() { try { return JSON.parse(localStorage.getItem('swa')) || {}; } catch { return {}; } },
-    save(data) { try { localStorage.setItem('swa', JSON.stringify(data)); } catch { /* private mode */ } },
+    get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+    set(key, v) { try { if (v) localStorage.setItem(key, JSON.stringify(v)); else localStorage.removeItem(key); } catch { /* storage blocked */ } },
   };
-  const saved = store.load();
-  const prefs = { age: AGES[saved.age] ? saved.age : '8-9', level: LEVELS[saved.level] ? saved.level : 2, sound: saved.sound !== false, best: saved.best || 0 };
-  const persist = () => store.save(prefs);
+  const saved = store.get('swa') || {};
+  const prefs = {
+    lang: I.LANGS[saved.lang] ? saved.lang : I.detect(),
+    age: AGES[saved.age] ? saved.age : '8-9',
+    level: LEVELS[saved.level] ? saved.level : 2,
+    mode: saved.mode === 'blind' ? 'blind' : 'clues',
+    practice: !!saved.practice,
+    sound: saved.sound !== false,
+    best: saved.best || 0,
+    visited: Array.isArray(saved.visited) ? saved.visited : [],
+  };
+  const persist = () => store.set('swa', prefs);
+  I.lang = prefs.lang;
 
-  let map, game, timers = [];
+  let map, album, game, timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const stopTimers = () => { timers.forEach(clearTimeout); timers = []; };
-
-  function show(screen) {
-    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === screen));
-    document.body.classList.toggle('age-young', !!AGES[prefs.age].young);
+  const saveMission = () => store.set('swa-mission', { ...game, tried: [], choices: null, locked: false });
+  function savedMission() {
+    const m = store.get('swa-mission');
+    const ok = m && Array.isArray(m.letters) && Array.isArray(m.delivered) && m.letters[m.index]
+      && m.letters.every(l => window.COUNTRIES[l.country] && cityData(l.country, l.city)?.clue && window.MESSAGES[l.message]);
+    return ok ? m : null;
   }
 
-  // ---------- setup screen ----------
-  const levelButtons = () => Object.entries(LEVELS).map(([n, l]) => `
-    <button class="level ${+n === +prefs.level ? 'selected' : ''}" data-level="${n}" aria-pressed="${+n === +prefs.level}">
-      <span class="stars">${'★'.repeat(+n)}<i>${'★'.repeat(5 - n)}</i></span><b>${l.name}</b><small>${l.about}</small>
+  // ---------- shared pieces ----------
+  const active = () => document.querySelector('.screen.active').id;
+  const langPills = () => `<div class="langs" role="group" aria-label="${t('language')}">${Object.entries(I.LANGS).map(([id, l]) =>
+    `<button data-lang="${id}" class="${id === I.lang ? 'on' : ''}" aria-pressed="${id === I.lang}" lang="${id}">${l.label}</button>`).join('')}</div>`;
+  const levelButtons = (mode = prefs.mode) => Object.keys(LEVELS).map(n => `
+    <button class="level ${+n === prefs.level ? 'selected' : ''}" data-level="${n}" aria-pressed="${+n === prefs.level}">
+      <span class="stars">${'★'.repeat(+n)}<i>${'★'.repeat(5 - n)}</i></span><b>${t('l' + n)}</b><small>${t((mode === 'blind' ? 'b' : 'c') + n)}</small>
     </button>`).join('');
+
+  function show(screen) {
+    window.Reader.stop();
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === screen));
+    render();
+  }
+
+  // Re-draws whatever is on screen, e.g. after a language change.
+  function render() {
+    document.body.classList.toggle('age-young', !!AGES[prefs.age].young);
+    document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.i18nLabel)); n.title = t(n.dataset.i18nLabel); });
+    document.querySelectorAll('[data-langs]').forEach(n => { n.innerHTML = langPills(); });
+    document.querySelectorAll('[data-act="sound"]').forEach(b => { b.textContent = prefs.sound ? '🔊' : '🔇'; b.setAttribute('aria-pressed', prefs.sound); });
+    document.title = `${t('logo1')} ${t('logo2')}`;
+    const screen = active();
+    if (screen === 'title') $('#resume').hidden = !savedMission();
+    if (screen === 'setup') renderSetup();
+    if (screen === 'game' && game && !game.locked) renderStep();
+    if (screen === 'album') renderAlbum();
+  }
 
   function renderSetup() {
     $('#ages').innerHTML = Object.entries(AGES).map(([id, a]) => `
       <button class="age ${id === prefs.age ? 'selected' : ''}" data-age="${id}" aria-pressed="${id === prefs.age}">
-        <span class="big">${a.icon}</span><b>${id.replace('-', '–')} years</b><small>${a.title} · ${a.letters} letters</small>
+        <span class="big">${a.icon}</span><b>${t('years', { n: id.replace('-', '–') })}</b><small>${t(a.title)}<br>${t('letters', { n: a.letters })}</small>
       </button>`).join('');
+    const mode = (id, icon, name) => `<button class="mode ${prefs.mode === id ? 'selected' : ''}" data-mode-id="${id}" aria-pressed="${prefs.mode === id}">
+      <span class="big">${icon}</span><span><b>${t(name)}</b><small>${t(name + 'About')}</small></span></button>`;
+    $('#modes').innerHTML = mode('clues', '💌', 'modeClues') + mode('blind', '🗺️', 'modeBlind')
+      + `<button class="mode toggle ${prefs.practice ? 'selected' : ''}" data-act="practice" role="switch" aria-checked="${prefs.practice}">
+        <i class="switch"></i><span><b>${t('practice')}</b><small>${t('practiceAbout')}</small></span></button>`;
     $('#levels').innerHTML = levelButtons();
-    document.body.classList.toggle('age-young', !!AGES[prefs.age].young);
   }
 
   // ---------- mission ----------
+  // One letter per continent in turn, cities not visited yet first.
   function pickLetters(count) {
-    const piles = Object.keys(window.COUNTRIES).map(c => shuffle(window.LETTERS.filter(l => l.country === c)));
+    const fresh = l => prefs.visited.includes(l.city) ? 1 : 0;
+    const piles = shuffle([...new Set(window.LETTERS.map(l => window.COUNTRIES[l.country].continent))])
+      .map(c => shuffle(window.LETTERS.filter(l => window.COUNTRIES[l.country].continent === c)).sort((a, b) => fresh(b) - fresh(a)));
     const out = [];
-    let order = shuffle(piles);
-    while (out.length < count && piles.some(p => p.length)) {
-      for (const pile of order) if (pile.length && out.length < count) out.push(pile.pop());
-    }
-    return out;
+    while (out.length < count) for (const pile of piles) if (pile.length && out.length < count) out.push(pile.pop());
+    const messages = shuffle(window.MESSAGES.map((_, i) => i));
+    return out.map((l, i) => ({ ...l, message: messages[i % messages.length] }));
+  }
+
+  function enterGame() {
+    stopTimers();
+    closeOverlay();
+    show('game');
+    map ||= new window.WorldMap($('#map'), onMapTap);
   }
 
   function startMission() {
-    stopTimers();
-    closeOverlay();
-    game = { letters: pickLetters(AGES[prefs.age].letters), index: 0, score: 0, stars: 0, correct: 0, wrong: 0, delivered: [] };
-    show('game');
-    map ||= new window.WorldMap($('#map'), onMapTap);
+    game = null;
+    enterGame();
+    game = { mode: prefs.mode, practice: prefs.practice, letters: pickLetters(AGES[prefs.age].letters), index: 0, score: 0, stars: 0, correct: 0, wrong: 0, delivered: [] };
     startLetter();
   }
 
+  function continueMission() {
+    const m = savedMission();
+    if (!m) return;
+    game = null;
+    enterGame();
+    game = m;
+    // Saved between a delivery and the next letter: move on.
+    if (game.delivered.length > game.index) return nextLetter();
+    arrive();
+    prepareStep();
+  }
+
   function startLetter() {
-    Object.assign(game, { step: 0, letterWrong: 0, letterScore: 0 });
-    startStep();
+    Object.assign(game, { step: 0, stepWrong: 0, letterWrong: 0, letterScore: 0, revealed: false });
+    arrive();
+    prepareStep();
+  }
+
+  function nextLetter() {
+    if (game.index + 1 >= game.letters.length) return showFinal();
+    game.index++;
+    startLetter();
+  }
+
+  function arrive() {
     const card = $('#letter');
     card.classList.remove('arrive');
     void card.offsetWidth;
@@ -89,218 +163,248 @@
 
   const letter = () => game.letters[game.index];
   const stepName = () => STEPS[game.step];
-  const answer = () => ({ continent: window.COUNTRIES[letter().country].continent, country: letter().country, city: letter().city })[stepName()];
-  const cityData = (country, name) => window.COUNTRIES[country].cities.find(c => c.name === name);
+  const blind = () => game.mode === 'blind';
+  const country = () => window.COUNTRIES[letter().country];
+  const answer = () => [country().continent, letter().country, letter().city][game.step];
+  const label = (step, name) => step === 'continent' ? I.continent(name) : step === 'country' ? I.country(name) : I.city(cityData(letter().country, name));
 
-  function startStep() {
-    Object.assign(game, { stepWrong: 0, tried: new Set(), locked: false });
+  function prepareStep() {
+    Object.assign(game, { tried: [], locked: false });
+    say('');
     buildChoices();
     renderStep();
-    say('', '');
+    saveMission();
   }
 
   function buildChoices() {
-    const level = LEVELS[prefs.level], right = answer(), country = window.COUNTRIES[letter().country];
+    const level = LEVELS[prefs.level], right = answer(), step = stepName();
     const around = (pool, n) => shuffle([right, ...shuffle(pool.filter(x => x !== right)).slice(0, n - 1)]);
-    if (level.mapOnly) game.choices = null;
-    else if (stepName() === 'continent') {
+    if (blind() || level.mapOnly) game.choices = null;
+    else if (step === 'continent') {
       const all = Object.keys(window.CONTINENTS);
-      // With only two choices, avoid Antarctica: it gives the answer away.
+      // Antarctica gives the answer away when there are only a few choices.
       game.choices = level.continents >= all.length ? all : around(all.filter(c => c !== 'Antarctica'), level.continents);
-    } else if (stepName() === 'country') {
-      game.choices = around(window.OTHER_COUNTRIES[country.continent].slice(0, level.familiar), level.countries);
-    } else {
-      game.choices = around(country.cities.map(c => c.name), level.cities);
-    }
+    } else if (step === 'country') game.choices = around(window.OTHER_COUNTRIES[country().continent].slice(0, level.familiar), level.countries);
+    else game.choices = around(country().cities.map(c => c.name), level.cities);
   }
 
   // Draw the current step: letter panel and map.
   function renderStep() {
-    const level = LEVELS[prefs.level], l = letter(), step = stepName(), country = window.COUNTRIES[l.country];
-    const slots = [country.continent, l.country, l.city];
+    const level = LEVELS[prefs.level], l = letter(), step = stepName(), c = country(), child = L(l.child);
+    const names = [I.continent(c.continent), I.country(l.country), I.city(cityData(l.country, l.city))];
     $('#letter').innerHTML = `
-      <div class="stamp">🎅<small>North Pole</small></div>
-      <p class="dear">Dear Santa,</p>
-      <p>My name is <b>${l.child}</b>. ${l.message}</p>
-      <p class="love">Love, <b>${l.child}</b></p>
+      <div class="stamp">${window.Art.santa('head')}<small>${t('northPole')}</small></div>
+      <p class="dear">${t('dear')}</p>
+      <p>${t('name', { child })} ${L(window.MESSAGES[l.message])}</p>
+      <p class="love">${t('love', { child })}</p>
       <ol class="address">${STEPS.map((s, i) => `
-        <li class="${i < game.step ? 'done' : i === game.step ? 'now' : ''}"><small>${s}</small><b>${i < game.step ? slots[i] : '?'}</b></li>`).join('')}
+        <li class="${i < game.step ? 'done' : i === game.step ? 'now' : ''}"><small>${t(s)}</small><b>${i < game.step ? (i === 1 ? flag(l.country) : '') + names[i] : '?'}</b></li>`).join('')}
       </ol>`;
 
-    const clue = step === 'continent' ? country.continentClue : step === 'country' ? country.clue : cityData(l.country, l.city).clue;
-    const initial = game.stepWrong >= level.initialAfter ? `<em>It starts with the letter <b>${answer()[0]}</b>.</em>` : '';
-    $('#clue').innerHTML = `<span class="tag-label">🔎 Magic clue</span><p>“${clue[level.clue]}”</p>${initial}`;
+    const data = step === 'continent' ? window.CONTINENTS[c.continent] : step === 'country' ? c : cityData(l.country, l.city);
+    const quote = I.lang === 'el' ? ['«', '»'] : ['“', '”'];
+    const body = blind()
+      ? `<span class="tag-label">${t('target')}</span><p class="target">${names[game.step]}</p>`
+      : `<span class="tag-label">${t('clue')}</span><p>${quote[0]}${L(data.clue)[level.clue]}${quote[1]}</p>${game.stepWrong >= level.initialAfter ? `<em>${t('starts', { x: names[game.step][0] })}</em>` : ''}`;
+    $('#clue').className = 'clue' + (blind() ? ' blind' : '');
+    $('#clue').innerHTML = `<div class="clue-face">${window.Art.elf('head')}</div><div class="clue-text">${body}</div>
+      <button class="round listen" data-act="listen" aria-label="${t('listen')}" title="${t('listen')}">👂</button>`;
 
-    const young = AGES[prefs.age].young;
-    const where = level.mapOnly ? (step === 'city' ? 'Tap the right golden dot!' : 'Tap it on the map!') : 'Press a button or tap the map.';
-    $('#ask').innerHTML = young
-      ? `<b>Step ${game.step + 1}:</b> Find the ${step}! <span>${where}</span>`
-      : `<b>Step ${game.step + 1} of 3:</b> ${step === 'continent' ? `Which continent does ${l.child} live on?` : step === 'country' ? `Which country in ${country.continent}?` : `Which city in ${l.country}?`} <span>${where}</span>`;
+    const where = blind() ? 'useBlind' : level.mapOnly ? (step === 'city' ? 'useDots' : 'useMap') : 'useBoth';
+    $('#ask').innerHTML = `<b>${t('step', { n: game.step + 1 })}</b> ${AGES[prefs.age].young || blind() ? t('young' + cap(step)) : t('ask' + cap(step), { child, place: names[game.step - 1] })} <span>${t(where)}</span>`;
 
     $('#choices').innerHTML = (game.choices || []).map(name => `
-      <button class="choice-btn" data-choice="${name}" ${game.tried.has(name) ? 'disabled' : ''}>
-        ${step === 'continent' ? `<span class="swatch" style="background:${window.CONTINENTS[name].color}">${window.CONTINENTS[name].icon}</span>` : ''}${name}
-      </button>`).join('');
+      <button class="choice-btn" data-choice="${name}" ${game.tried.includes(name) ? 'disabled' : ''}>
+        ${step === 'continent' ? `<span class="swatch" style="background:${window.CONTINENTS[name].color}">${window.CONTINENTS[name].icon}</span>` : step === 'country' && level.labels ? flag(name) : ''}<span>${label(step, name)}</span>
+      </button>`).join('') + (game.practice ? `<button class="choice-btn show-me" data-act="showme">${t('showMe')}</button>` : '');
 
     drawMap();
     updateHud();
-    if (game.stepWrong >= level.glowAfter) glow();
+    applyHelp();
   }
 
   function drawMap() {
-    const level = LEVELS[prefs.level], l = letter(), step = stepName(), country = window.COUNTRIES[l.country];
+    const level = LEVELS[prefs.level], step = stepName(), c = country(), choices = game.choices;
+    const names = choices && level.labels;
     map.clear();
     map.setMode(step);
     if (step === 'continent') {
       for (const name of Object.keys(window.CONTINENTS)) {
-        if (game.choices && !game.choices.includes(name)) map.continent(name, 'dim');
-        else if (game.choices) map.continent(name, 'choice');
-        if (game.choices && level.labels) map.tag(name, window.CONTINENTS[name].at, name);
+        if (choices) map.continent(name, choices.includes(name) ? 'choice' : 'dim');
+        if (names && choices.includes(name)) map.tag(name, window.CONTINENTS[name].at, I.continent(name));
       }
       map.fly([-168, -70, 180, 78]);
-    } else if (step === 'country') {
-      for (const name of Object.keys(window.CONTINENTS)) map.continent(name, name === country.continent ? 'active' : 'dim');
-      for (const name of game.choices || []) {
-        map.country(name, 'choice', country.continent);
-        if (level.labels) map.tag(name, window.WORLD_MAP.find(c => c.name === name).at, name);
-      }
-      map.fly(window.CONTINENTS[country.continent].bbox);
     } else {
-      for (const name of Object.keys(window.CONTINENTS)) map.continent(name, name === country.continent ? 'active' : 'dim');
-      map.country(l.country, 'choice');
-      const names = game.choices || country.cities.map(c => c.name);
-      names.forEach(n => map.pin(cityData(l.country, n), level.labels));
-      map.fly(country.bbox);
+      for (const name of Object.keys(window.CONTINENTS)) map.continent(name, name === c.continent ? 'active' : 'dim');
+      if (step === 'country') {
+        for (const name of choices || []) {
+          map.country(name, 'choice', c.continent);
+          if (names) map.tag(name, shape(name).at, I.country(name));
+        }
+        map.fly(window.CONTINENTS[c.continent].bbox);
+      } else {
+        map.country(letter().country, 'choice');
+        if (!blind()) addPins(choices || c.cities.map(x => x.name), level.labels);
+        map.fly(c.bbox);
+      }
     }
     for (const name of game.tried) markOnMap(name, 'wrong');
+  }
+
+  const addPins = (names, labels) => names.forEach(n => {
+    const city = cityData(letter().country, n);
+    if (!map.pins.some(p => p.id === n)) map.pin(city, I.city(city), labels);
+  });
+
+  // Light up the answer after enough mistakes, or on request in practice. On the mystery map, nameless dots come first.
+  function applyHelp() {
+    const level = LEVELS[prefs.level], mysteryCity = blind() && stepName() === 'city';
+    if (mysteryCity && (game.revealed || game.stepWrong >= level.dotsAfter)) addPins(country().cities.map(c => c.name), false);
+    if (game.revealed || game.stepWrong >= level.glowAfter + (mysteryCity ? 1 : 0)) {
+      markOnMap(answer(), 'glow');
+      const btn = document.querySelector(`[data-choice="${answer()}"]`);
+      if (btn) btn.classList.add('glow');
+    }
   }
 
   function markOnMap(name, cls) {
     const step = stepName();
     if (step === 'continent') map.continent(name, cls);
-    else if (step === 'country') map.country(name, cls, window.COUNTRIES[letter().country].continent);
+    else if (step === 'country') map.country(name, cls, country().continent);
     map.mark(name, cls);
-  }
-
-  function glow() {
-    markOnMap(answer(), 'glow');
-    const btn = document.querySelector(`[data-choice="${answer()}"]`);
-    if (btn) btn.classList.add('glow');
   }
 
   function say(html, kind) {
     const box = $('#say');
     box.className = kind ? 'show ' + kind : '';
-    box.innerHTML = html ? `<div class="face">${window.Art.santa('head')}</div><p>${html}</p>` : '';
+    if (html) box.innerHTML = `<div class="face">${window.Art.santa('head')}</div><p>${html}</p>`;
   }
 
+  // ---------- answers ----------
   function onMapTap(info) {
     if (!game || game.locked) return;
-    const step = stepName(), choices = game.choices;
+    const step = stepName(), choices = game.choices, c = country();
     if (step === 'city') {
-      if (info.pin) return pick(info.pin);
-      return say('Tap one of the <b>golden dots</b>. You can zoom in with ➕.', 'info');
+      if (blind()) return tapMystery(info);
+      return info.pin ? answerWith(info.pin) : say(t('tapDots'), 'info');
     }
-    const name = step === 'continent' ? (info.tag || info.continent) : (info.tag || info.country);
+    const name = info.tag || info[step];
     if (!name) return;
-    if (step === 'country') {
-      const continent = window.COUNTRIES[letter().country].continent;
-      if (!info.tag && info.continent !== continent) return say(`That's in ${info.continent}. We are exploring <b>${continent}</b> now!`, 'info');
-    }
-    if (choices && !choices.includes(name)) return say(`That's <b>${name}</b>. Choose one of the bright ${step === 'country' ? 'countries' : 'places'}!`, 'info');
-    pick(name);
+    if (step === 'country' && !info.tag && info.continent !== c.continent) return say(t('otherContinent', { place: I.continent(info.continent), now: I.continent(c.continent) }), 'info');
+    if (choices && !choices.includes(name)) return say(t('notChoice', { place: label(step, name) }), 'info');
+    answerWith(name);
   }
 
-  // Compass direction from one [lon, lat] to another, as seen on the map.
+  const RAD = Math.PI / 180;
+  function kmBetween([lon1, lat1], [lon2, lat2]) {
+    const a = Math.sin((lat2 - lat1) * RAD / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin((lon2 - lon1) * RAD / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  }
+
+  // Mystery map: there are no dots, so the tap is judged by its distance from the city.
+  function tapMystery(info) {
+    const l = letter(), c = country(), [w, s, e, n] = c.bbox;
+    const reach = LEVELS[prefs.level].reach * kmBetween([w, s], [e, n]);
+    const distances = c.cities.map(x => ({ city: x, km: kmBetween(info.lonlat, [x.lon, x.lat]) })).sort((a, b) => a.km - b.km);
+    const target = distances.find(d => d.city.name === l.city), nearest = distances[0];
+    // A finger is not a needle: always allow about 16 pixels.
+    if (nearest === target && target.km <= Math.max(reach, info.km * 16)) return correct(l.city);
+    if (nearest.km > reach && info.country !== l.country) {
+      return say(info.country ? t('otherCountry', { place: I.country(info.country), now: I.country(l.country) }) : t('sea', { now: I.country(l.country) }), 'info');
+    }
+    map.cross(info.lonlat);
+    const temp = t(target.km < reach * 2.2 ? 'hot' : target.km < reach * 5 ? 'warm' : 'cold');
+    const i = direction(info.lonlat, [target.city.lon, target.city.lat]);
+    const near = nearest !== target && nearest.km < reach * .6 ? t('near', { place: I.city(nearest.city) }) + ' ' : '';
+    const km = target.km < 95 ? Math.max(10, Math.round(target.km / 10) * 10) : Math.round(target.km / 50) * 50;
+    wrong(near + (AGES[prefs.age].young ? t('blindYoung', { temp, dir: t('arrows')[i] }) : t('blindFar', { temp, km, dir: t('dirs')[i] })));
+  }
+
+  // Index into the eight compass directions (0 = east, counter-clockwise), as seen on the map.
   function direction(from, to) {
-    const dx = (to[0] - from[0]) * Math.cos((from[1] + to[1]) / 2 * Math.PI / 180), dy = to[1] - from[1];
-    const i = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
-    return [
-      ['east', 'right ➡️'], ['north-east', 'up and right ↗️'], ['north', 'up ⬆️'], ['north-west', 'up and left ↖️'],
-      ['west', 'left ⬅️'], ['south-west', 'down and left ↙️'], ['south', 'down ⬇️'], ['south-east', 'down and right ↘️'],
-    ][i];
+    const dx = (to[0] - from[0]) * Math.cos((from[1] + to[1]) / 2 * RAD), dy = to[1] - from[1];
+    return (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
   }
 
   function position(step, name) {
     if (step === 'continent') return window.CONTINENTS[name].at;
-    if (step === 'country') return window.WORLD_MAP.find(c => c.name === name).at;
+    if (step === 'country') return shape(name).at;
     const c = cityData(letter().country, name);
     return [c.lon, c.lat];
   }
 
-  function hint(picked) {
-    const step = stepName(), right = answer();
-    const from = position(step, picked), to = position(step, right);
-    if (right === 'Antarctica') from[0] = to[0];
-    const [compass, plain] = direction(from, to);
-    const where = AGES[prefs.age].young ? `Look <b>${plain}</b> from there.` : `Look <b>${compass}</b> of ${picked}.`;
-    return `${sample(CHEER)} That's <b>${picked}</b>. ${where}`;
+  function answerWith(name) {
+    if (!game || game.locked || game.tried.includes(name)) return;
+    if (name === answer()) return correct(name);
+    const step = stepName(), i = direction(position(step, name), position(step, answer()));
+    game.tried.push(name);
+    markOnMap(name, 'wrong');
+    wrong(t('wrong', { cheer: sample(t('cheer')), place: label(step, name), dir: t(AGES[prefs.age].young ? 'arrows' : 'dirs')[i] }));
   }
 
-  function pick(name) {
-    if (!game || game.locked || game.tried.has(name)) return;
-    const level = LEVELS[prefs.level], step = stepName(), right = answer();
-    if (name !== right) {
-      game.tried.add(name);
-      game.stepWrong++;
-      game.letterWrong++;
-      game.wrong++;
-      window.Sound.play('wrong');
-      const text = hint(name);
-      const tries = game.stepWrong;
-      renderChoiceState();
-      markOnMap(name, 'wrong');
-      say(text, 'no');
-      if (tries === level.initialAfter) renderStep();
-      else if (tries >= level.glowAfter) glow();
-      return;
-    }
+  function wrong(text) {
+    const level = LEVELS[prefs.level];
+    game.stepWrong++;
+    game.letterWrong++;
+    game.wrong++;
+    window.Sound.play('wrong');
+    say(text, 'no');
+    // Update in place: redrawing the map would undo the child's zoom.
+    document.querySelectorAll('[data-choice]').forEach(b => { b.disabled = game.tried.includes(b.dataset.choice); });
+    if (!blind() && game.stepWrong === level.initialAfter) $('.clue-text').insertAdjacentHTML('beforeend', `<em>${t('starts', { x: label(stepName(), answer())[0] })}</em>`);
+    updateHud();
+    applyHelp();
+    saveMission();
+  }
+
+  function correct(name) {
+    const step = stepName(), l = letter(), c = country();
     game.locked = true;
     game.correct++;
-    const points = Math.round([100, 60, 30][Math.min(game.stepWrong, 2)] * level.mult);
+    const points = game.practice ? 0 : Math.round([100, 60, 30][Math.min(game.stepWrong, 2)] * LEVELS[prefs.level].mult);
     game.score += points;
     game.letterScore += points;
     window.Sound.play('right');
+    if (step === 'city') addPins([name], true);
+    else if (blind() || !LEVELS[prefs.level].labels) map.tag(name, position(step, name), label(step, name));
     markOnMap(name, 'right');
     const btn = document.querySelector(`[data-choice="${name}"]`);
     if (btn) btn.classList.add('right');
-    const fact = step === 'continent' ? window.CONTINENTS[name].fact : step === 'country' ? window.COUNTRIES[name].fact : '';
-    say(`<b>${sample(PRAISE)}</b> ${name}, +${points} points. ${fact}`, 'yes');
+    const fact = step === 'continent' ? L(window.CONTINENTS[name].fact) : step === 'country' ? L(c.fact) : '';
+    say(t('right', { praise: sample(t('praise')), place: (step === 'country' ? flag(name) + ' ' : '') + label(step, name), points: points ? t('points', { n: points }) + '.' : '', fact }), 'yes');
     updateHud();
-    if (step === 'city') deliver();
-    else later(() => { game.step++; startStep(); }, 1900);
+    if (step === 'city') return deliver(l, cityData(l.country, l.city));
+    later(() => { game.step++; game.stepWrong = 0; game.revealed = false; prepareStep(); }, 2300);
   }
 
-  // Refresh buttons without redrawing the map (which would reset the child's zoom).
-  function renderChoiceState() {
-    document.querySelectorAll('[data-choice]').forEach(b => { b.disabled = game.tried.has(b.dataset.choice); });
-    updateHud();
-  }
-
-  async function deliver() {
-    const l = letter(), city = cityData(l.country, l.city), mission = game;
-    const stars = game.letterWrong === 0 ? 3 : game.letterWrong <= 2 ? 2 : 1;
+  function deliver(l, city) {
+    const mission = game, stars = game.letterWrong === 0 ? 3 : game.letterWrong <= 2 ? 2 : 1;
     later(async () => {
-      say('', '');
+      say('');
       window.Sound.play('deliver');
       await map.deliver(city);
       if (mission !== game) return;
-      game.stars += stars;
-      game.delivered.push({ child: l.child, city: l.city, stars });
+      const isNew = !prefs.visited.includes(city.name);
+      if (isNew) prefs.visited.push(city.name);
+      persist();
+      if (!game.practice) game.stars += stars;
+      game.delivered.push({ child: l.child, country: l.country, city: l.city, stars: game.practice ? 0 : stars });
+      saveMission();
       updateHud();
-      later(() => showDelivery(l, city, stars), 600);
+      later(() => showDelivery(l, city, stars, isNew), 600);
     }, 700);
   }
 
   function updateHud() {
     const n = game.letters.length, done = game.delivered.length;
-    $('#h-letter').textContent = `${Math.min(game.index + 1, n)}/${n}`;
+    $('#game').classList.toggle('practice', game.practice);
+    $('#h-letter').textContent = `${game.index + 1}/${n}`;
     $('#h-gifts').textContent = done;
     $('#h-right').textContent = game.correct;
     $('#h-wrong').textContent = game.wrong;
     $('#h-score').textContent = game.score;
-    $('#h-level').innerHTML = `<span class="long">Level </span>${prefs.level}`;
-    const pct = Math.round(100 * (done * 3 + (game.delivered.length > game.index ? 0 : game.step)) / (n * 3));
+    $('#h-level').innerHTML = `<span class="long">${t('level')} </span>${prefs.level}`;
+    const pct = Math.round(100 * (done * 3 + (done > game.index ? 0 : game.step)) / (n * 3));
     $('#bar-fill').style.width = pct + '%';
     $('#bar').setAttribute('aria-valuenow', pct);
   }
@@ -313,117 +417,157 @@
     const b = o.querySelector('[data-primary]');
     if (b) b.focus({ preventScroll: true });
   }
-  function closeOverlay() { $('#overlay').className = ''; $('#overlay').innerHTML = ''; }
+  function closeOverlay() { window.Reader.stop(); $('#overlay').className = ''; $('#overlay').innerHTML = ''; }
 
   function confetti() {
     const colors = ['#ffd34e', '#ff5964', '#57d98b', '#62b7ff', '#fff'];
-    return `<div class="confetti">${Array.from({ length: 40 }, (_, i) =>
+    return `<div class="confetti">${Array.from({ length: 44 }, (_, i) =>
       `<i style="left:${Math.random() * 100}%;background:${colors[i % 5]};animation-delay:${Math.random() * 1.5}s"></i>`).join('')}</div>`;
   }
 
-  function showDelivery(l, city, stars) {
-    const last = game.index === game.letters.length - 1;
+  const cardFront = (countryName, city) => `<figure class="card-front">${window.Art.postcard(city)}<figcaption>${flag(countryName)}<span><b>${I.city(city)}</b>${I.country(countryName)}</span></figcaption></figure>`;
+  const factText = city => L(city.fact) + (AGES[prefs.age].extraFacts ? ' ' + L(city.more) : '');
+  const factBox = city => `<div class="fact"><button class="round listen" data-act="listenfact" data-city="${city.name}" aria-label="${t('listen')}">👂</button><b>${t('didYouKnow')}</b> ${factText(city)}</div>`;
+
+  function showDelivery(l, city, stars, isNew) {
     openOverlay(`${confetti()}
-      <div class="hero">${window.Art.santa()}</div>
-      <h2>Present delivered to ${l.child}! 🎁</h2>
-      <div class="earned" aria-label="${stars} of 3 stars">${[1, 2, 3].map(i => `<span class="${i <= stars ? 'on' : ''}">★</span>`).join('')}</div>
-      <p class="points">+${game.letterScore} points</p>
-      <div class="fact"><b>Did you know?</b> ${city.fact}${AGES[prefs.age].extraFacts ? ' ' + city.more : ''}</div>
-      <button class="btn primary" data-act="next" data-primary>${last ? 'Finish the mission 🏁' : 'Next letter ✉️'}</button>`, 'delivery');
+      ${isNew ? `<span class="ribbon">${t('newCard')}</span>` : ''}
+      ${cardFront(l.country, city)}
+      <h2>${t('delivered')}</h2>
+      <p class="for">${t('forChild', { child: L(l.child) })}</p>
+      ${game.practice ? '' : `<div class="earned" aria-label="${stars}/3">${[1, 2, 3].map(i => `<span class="${i <= stars ? 'on' : ''}">★</span>`).join('')}</div><p class="points">${t('points', { n: game.letterScore })}</p>`}
+      ${factBox(city)}
+      <button class="btn primary" data-act="next" data-primary>${t(game.index === game.letters.length - 1 ? 'finish' : 'next')}</button>`, 'delivery');
   }
 
+  const settings = () => openOverlay(`<h2>${t('settings')}</h2>${langPills()}<h3>${t('chooseLevel')}</h3><div class="levels">${levelButtons(game?.mode)}</div>
+    <button class="btn primary" data-act="close" data-primary>${t('close')}</button>`, 'modal');
+
   function showFinal() {
-    const best = prefs.best;
+    const best = prefs.best, record = game.score > best;
     prefs.best = Math.max(best, game.score);
     persist();
+    store.set('swa-mission', null);
     window.Sound.play('win');
-    const stat = (icon, value, label) => `<li><span>${icon}</span><b>${value}</b><small>${label}</small></li>`;
+    show('final');
+    const stat = (icon, value, text) => `<li><span>${icon}</span><b>${value}</b><small>${text}</small></li>`;
+    const n = game.letters.length;
     $('#final-content').innerHTML = `
-      <div class="hero cheer">${window.Art.santa()}</div>
-      <h1>Mission completed!</h1>
-      <p class="lead">Ho ho ho! Every present has arrived. Christmas is saved, thanks to you!</p>
+      <div class="party"><div class="elf-left">${window.Art.elf()}</div><div class="hero cheer">${window.Art.santa()}</div><div class="elf-right">${window.Art.elf()}</div></div>
+      <h1>${t('done')}</h1>
+      <p class="lead">${t('doneText')}</p>
       <ul class="stats">
-        ${stat('✉️', `${game.delivered.length}/${game.letters.length}`, 'Letters')}
-        ${stat('🎁', game.delivered.length, 'Presents')}
-        ${stat('✅', game.correct, 'Correct')}
-        ${stat('🙈', game.wrong, 'Incorrect')}
-        ${stat('⭐', `${game.stars}/${game.letters.length * 3}`, 'Stars')}
-        ${stat('🏆', game.score, game.score > best ? 'New best score!' : `Score · best ${prefs.best}`)}
+        ${stat('✉️', `${game.delivered.length}/${n}`, t('sLetters'))}${stat('🎁', game.delivered.length, t('sGifts'))}${stat('✅', game.correct, t('sRight'))}
+        ${game.practice ? '' : stat('🙈', game.wrong, t('sWrong')) + stat('⭐', `${game.stars}/${n * 3}`, t('sStars')) + stat('🏆', game.score, record ? t('sBest') : t('sScore', { n: prefs.best }))}
       </ul>
-      <ul class="trips">${game.delivered.map(d => `<li>${d.child} · ${d.city} <span>${'★'.repeat(d.stars)}</span></li>`).join('')}</ul>
+      <ul class="trips">${game.delivered.map(d => `<li>${flag(d.country)} ${L(d.child)} · ${I.city(cityData(d.country, d.city))} <span>${'★'.repeat(d.stars)}</span></li>`).join('')}</ul>
       <div class="row">
-        <button class="btn primary" data-act="again">Play again 🎄</button>
-        <button class="btn" data-act="setup">Change age or level</button>
+        <button class="btn primary" data-act="play">${t('again')}</button>
+        <button class="btn" data-act="album">📮 ${t('album')}</button>
+        <button class="btn" data-act="setup">${t('change')}</button>
       </div>`;
     $('#final-confetti').innerHTML = confetti();
-    show('final');
     $('#final').scrollTop = 0;
   }
 
+  // ---------- postcard album ----------
+  const destinations = () => Object.entries(window.COUNTRIES).flatMap(([name, c]) => c.cities.filter(x => x.clue).map(city => ({ name, city })));
+
+  function renderAlbum() {
+    const all = destinations(), found = all.filter(d => prefs.visited.includes(d.city.name));
+    album ||= new window.WorldMap($('#album-map'), info => { if (info.pin) openCard(info.pin); });
+    album.clear();
+    for (const d of found) { album.country(d.name, 'visited'); album.present(d.city); }
+    album.fly([-168, -58, 180, 78], 0);
+    $('#album-count').innerHTML = t('albumText', { n: found.length, all: all.length });
+    $('#album-empty').hidden = found.length > 0;
+    $('#cards').innerHTML = all.sort((a, b) => prefs.visited.includes(b.city.name) - prefs.visited.includes(a.city.name)).map(d => prefs.visited.includes(d.city.name)
+      ? `<button data-card="${d.city.name}">${cardFront(d.name, d.city)}</button>` : '<div class="locked">?</div>').join('');
+  }
+
+  function openCard(cityName) {
+    const d = destinations().find(x => x.city.name === cityName);
+    openOverlay(`${cardFront(d.name, d.city)}${factBox(d.city)}<button class="btn primary" data-act="close" data-primary>${t('back')}</button>`, 'delivery');
+  }
+
+  // ---------- controls ----------
+  function read(html) {
+    if (!window.Reader.speak(html, I.LANGS[I.lang].voice) && active() === 'game' && !$('#overlay').classList.contains('show')) say(t('noVoice'), 'info');
+  }
+
   const ACTIONS = {
-    start: () => { renderSetup(); show('setup'); },
+    start: () => show('setup'),
+    setup: () => show('setup'),
     title: () => { closeOverlay(); show('title'); },
-    setup: () => { renderSetup(); show('setup'); },
     play: startMission,
-    again: startMission,
-    next: () => {
-      closeOverlay();
-      game.index++;
-      if (game.index >= game.letters.length) { game.index--; showFinal(); } else startLetter();
-    },
-    home: () => openOverlay(`<h2>Leave this mission?</h2><p>Your deliveries so far will be lost.</p>
-      <div class="row"><button class="btn primary" data-act="close" data-primary>Keep playing</button><button class="btn" data-act="leave">Leave</button></div>`, 'modal'),
+    resume: continueMission,
+    album: () => show('album'),
+    practice: () => { prefs.practice = !prefs.practice; persist(); renderSetup(); },
+    next: () => { closeOverlay(); nextLetter(); },
+    home: () => openOverlay(`<h2>${t('leaveQ')}</h2><p>${t('leaveText')}</p>
+      <div class="row"><button class="btn primary" data-act="close" data-primary>${t('keep')}</button><button class="btn" data-act="leave">${t('leave')}</button></div>`, 'modal small'),
     leave: () => { stopTimers(); game = null; ACTIONS.title(); },
-    levels: () => openOverlay(`<h2>Choose your level</h2><div class="levels">${levelButtons()}</div>
-      <button class="btn" data-act="close" data-primary>Back to the map</button>`, 'modal'),
+    settings,
     close: closeOverlay,
-    sound: () => { prefs.sound = window.Sound.enabled = !prefs.sound; persist(); paintSound(); },
+    sound: () => { prefs.sound = window.Sound.enabled = !prefs.sound; if (!prefs.sound) window.Reader.stop(); persist(); document.querySelectorAll('[data-act="sound"]').forEach(b => { b.textContent = prefs.sound ? '🔊' : '🔇'; }); },
+    showme: () => { if (game.locked) return; game.revealed = true; applyHelp(); },
+    listen: () => read([$('#letter > p:nth-of-type(2)'), $('#clue .clue-text p'), $('#clue em'), $('#ask')].map(n => n ? n.innerHTML : '').join('. ')),
+    listenfact: b => read(factText(destinations().find(d => d.city.name === b.dataset.city).city)),
     zoomin: () => map.zoom(1 / 1.5),
     zoomout: () => map.zoom(1.5),
     recentre: () => map.fly(map.target, 600),
   };
 
-  function paintSound() {
-    document.querySelectorAll('[data-act="sound"]').forEach(b => {
-      b.textContent = prefs.sound ? '🔊' : '🔇';
-      b.setAttribute('aria-label', prefs.sound ? 'Sound on' : 'Sound off');
-    });
-  }
-
   document.addEventListener('click', e => {
-    const t = e.target.closest('button');
-    if (!t || t.disabled) return;
-    const { act, age, level, choice } = t.dataset;
-    if (choice) return pick(choice);
-    if (!act || !['zoomin', 'zoomout', 'recentre'].includes(act)) window.Sound.play('click');
-    if (age) {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const { act, age, level, choice, lang, modeId, card } = b.dataset;
+    if (choice) return answerWith(choice);
+    if (!KEEP_SOUND.includes(act)) window.Sound.play('click');
+    if (lang) {
+      prefs.lang = I.lang = lang;
+      persist();
+      const inSettings = $('#overlay').classList.contains('modal');
+      render();
+      if (inSettings) settings();
+    } else if (age) {
       prefs.age = age;
       prefs.level = AGES[age].level;
+      persist();
+      render();
+    } else if (modeId) {
+      prefs.mode = modeId;
       persist();
       renderSetup();
     } else if (level) {
       prefs.level = +level;
       persist();
-      if ($('#setup').classList.contains('active')) return renderSetup();
+      if (active() === 'setup') return renderSetup();
       closeOverlay();
-      // Apply the new level straight away, unless an answer is already being celebrated.
-      if (game && !game.locked) { buildChoices(); renderStep(); say(`Now playing <b>Level ${level}: ${LEVELS[level].name}</b>.`, 'info'); }
-      else updateHud();
-    } else if (ACTIONS[act]) ACTIONS[act]();
+      // Apply straight away, unless an answer is already being celebrated.
+      if (game.locked) return updateHud();
+      game.tried = [];
+      buildChoices();
+      renderStep();
+      say(t('nowPlaying', { n: level, name: t('l' + level) }), 'info');
+    } else if (card) openCard(card);
+    else if (ACTIONS[act]) ACTIONS[act](b);
   });
 
   window.Sound.enabled = prefs.sound;
+  $('#art-defs').innerHTML = window.Art.defs();
   $('#title-scene').innerHTML = window.Art.scene();
   $('#title-santa').innerHTML = window.Art.santa();
+  $('#title-elf').innerHTML = window.Art.elf();
+  $('#compass').innerHTML = window.Art.compass();
   document.querySelectorAll('.snow').forEach(s => {
     s.innerHTML = Array.from({ length: 45 }, () => {
-      const size = 3 + Math.random() * 6;
-      return `<i style="left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${7 + Math.random() * 9}s;animation-delay:-${Math.random() * 16}s"></i>`;
+      const size = 3 + Math.random() * 7;
+      return `<i style="left:${Math.random() * 100}%;width:${size}px;height:${size}px;opacity:${.4 + Math.random() * .5};animation-duration:${7 + Math.random() * 9}s;animation-delay:-${Math.random() * 16}s"></i>`;
     }).join('');
   });
-  paintSound();
-  renderSetup();
+  render();
 
   // Read-only hook used by the automated playthrough in tests/.
-  window.__game = { get state() { return game; }, get map() { return map; }, get answer() { return answer(); }, position };
+  window.__game = { get state() { return game; }, get map() { return map; }, get answer() { return answer(); }, position, startLetter };
 })();

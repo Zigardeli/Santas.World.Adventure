@@ -4,56 +4,66 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Santa's World Adventure</title>
-  <meta name="claude:search" content="A Christmas geography game for primary school children. Players read letters to Santa and find the continent, country and city on an interactive world map so presents can be delivered. Cartoon Santa, snow, stars and points.">
+  <meta name="claude:search" content="A Christmas geography game for primary school children, in English and Greek. Players help Santa find the continent, country and city of each letter on an interactive world map, using clues or a mystery map without names, and collect illustrated postcards.">
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <noscript>Please switch on JavaScript to play Santa's World Adventure.</noscript>
+  <svg id="art-defs" width="0" height="0" aria-hidden="true"></svg>
 
   <main id="title" class="screen active">
     <div id="title-scene"></div>
     <div class="snow" aria-hidden="true"></div>
-    <h1 class="logo"><span>Santa's</span> World Adventure</h1>
-    <div id="title-santa" class="bob"></div>
-    <button class="btn primary start" data-act="start">▶ START GAME</button>
-    <button class="round corner" data-act="sound"></button>
+    <div class="topbar"><div data-langs></div><button class="round" data-act="sound" data-i18n-label="sound"></button></div>
+    <h1 class="logo"><span data-i18n="logo1"></span> <b data-i18n="logo2"></b></h1>
+    <div class="cast"><div id="title-elf"></div><div id="title-santa" class="bob"></div></div>
+    <div class="title-buttons">
+      <button class="btn primary start" data-act="start" data-i18n="start"></button>
+      <div class="row">
+        <button class="btn gold" id="resume" data-act="resume" hidden>🛷 <span data-i18n="resume"></span></button>
+        <button class="btn" data-act="album">📮 <span data-i18n="album"></span></button>
+      </div>
+    </div>
   </main>
 
-  <section id="setup" class="screen">
+  <section id="setup" class="screen sheet">
     <div class="snow" aria-hidden="true"></div>
-    <div class="setup-card">
-      <h2>How old are you?</h2>
+    <div class="paper">
+      <div data-langs></div>
+      <h2 data-i18n="howOld"></h2>
       <div id="ages" class="ages"></div>
-      <h2>Choose your level</h2>
+      <h2 data-i18n="chooseMode"></h2>
+      <div id="modes" class="modes"></div>
+      <h2 data-i18n="chooseLevel"></h2>
       <div id="levels" class="levels"></div>
-      <p class="how">Read a child's letter, find the <b>continent</b>, the <b>country</b> and the <b>city</b>, and Santa delivers the present!</p>
-      <div class="row">
-        <button class="btn" data-act="title">◀ Back</button>
-        <button class="btn primary" data-act="play">Start mission 🛷</button>
+      <div class="row sticky">
+        <button class="btn" data-act="title" data-i18n="back"></button>
+        <button class="btn primary" data-act="play" data-i18n="play"></button>
       </div>
     </div>
   </section>
 
   <section id="game" class="screen">
     <header class="hud">
-      <button class="round" data-act="home" aria-label="Home">🏠</button>
-      <div class="chip" title="Letter">✉️ <b id="h-letter"></b></div>
-      <div class="chip" title="Presents delivered">🎁 <b id="h-gifts"></b></div>
-      <div class="chip" title="Correct answers">✅ <b id="h-right"></b></div>
-      <div class="chip" title="Incorrect answers">🙈 <b id="h-wrong"></b></div>
-      <div class="chip gold" title="Score">⭐ <b id="h-score"></b></div>
+      <button class="round" data-act="home" data-i18n-label="home">🏠</button>
+      <div class="chip" data-i18n-label="tLetter">✉️ <b id="h-letter"></b></div>
+      <div class="chip" data-i18n-label="tGifts">🎁 <b id="h-gifts"></b></div>
+      <div class="chip" data-i18n-label="tRight">✅ <b id="h-right"></b></div>
+      <div class="chip scored" data-i18n-label="tWrong">🙈 <b id="h-wrong"></b></div>
+      <div class="chip gold scored" data-i18n-label="tScore">⭐ <b id="h-score"></b></div>
       <span class="spacer"></span>
-      <button class="chip level-btn" data-act="levels">⚙️ <b id="h-level"></b></button>
-      <button class="round" data-act="sound"></button>
-      <div id="bar" role="progressbar" aria-label="Mission progress" aria-valuemin="0" aria-valuemax="100"><div id="bar-fill"><span>🛷</span></div></div>
+      <button class="chip level-btn" data-act="settings" data-i18n-label="settings">⚙️ <b id="h-level"></b></button>
+      <button class="round" data-act="sound" data-i18n-label="sound"></button>
+      <div id="bar" role="progressbar" data-i18n-label="progress" aria-valuemin="0" aria-valuemax="100"><div id="bar-fill"><span>🛷</span></div></div>
     </header>
     <div class="map-wrap">
-      <div id="map"></div>
+      <div id="map" class="map-host"></div>
+      <div id="compass"></div>
       <div class="zoom">
-        <button class="round" data-act="zoomin" aria-label="Zoom in">➕</button>
-        <button class="round" data-act="zoomout" aria-label="Zoom out">➖</button>
-        <button class="round" data-act="recentre" aria-label="Reset the map view">🎯</button>
+        <button class="round" data-act="zoomin" data-i18n-label="zoomIn">➕</button>
+        <button class="round" data-act="zoomout" data-i18n-label="zoomOut">➖</button>
+        <button class="round" data-act="recentre" data-i18n-label="recentre">🎯</button>
       </div>
       <div id="say" aria-live="polite"></div>
     </div>
@@ -65,10 +75,20 @@
     </aside>
   </section>
 
-  <section id="final" class="screen">
+  <section id="album" class="screen sheet">
+    <div class="snow" aria-hidden="true"></div>
+    <div class="paper wide">
+      <div class="album-head"><button class="btn" data-act="title" data-i18n="back"></button><h2 data-i18n="album"></h2><p id="album-count"></p></div>
+      <div id="album-map" class="map-host"></div>
+      <p id="album-empty" data-i18n="albumEmpty"></p>
+      <div id="cards" class="cards"></div>
+    </div>
+  </section>
+
+  <section id="final" class="screen sheet">
     <div class="snow" aria-hidden="true"></div>
     <div id="final-confetti"></div>
-    <div id="final-content" class="setup-card"></div>
+    <div id="final-content" class="paper"></div>
   </section>
 
   <div id="overlay"></div>
@@ -76,6 +96,9 @@
   <script src="js/data/world-map.js"></script>
   <script src="js/data/geo.js"></script>
   <script src="js/data/letters.js"></script>
+  <script src="js/data/flags.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/landmarks.js"></script>
   <script src="js/art.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/map.js"></script>

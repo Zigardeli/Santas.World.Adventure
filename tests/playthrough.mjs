@@ -1,5 +1,6 @@
 // End-to-end playthrough: node tests/playthrough.mjs  (needs Playwright + Chromium)
-// Plays every letter at all five levels, with a wrong answer at every step, on desktop, tablet and phone.
+// Plays every letter in both modes, across all levels and languages, with a wrong answer at every step,
+// a reload in the middle of each mission, and a check of the postcard album.
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -12,7 +13,7 @@ const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); };
 
 async function open(viewport, touch) {
-  const context = await browser.newContext({ viewport, hasTouch: touch, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ viewport, hasTouch: touch, deviceScaleFactor: 1, locale: 'en-GB' });
   const page = await context.newPage();
   page.on('pageerror', e => problems.push('page error: ' + e.message));
   page.on('console', m => m.type() === 'error' && problems.push('console: ' + m.text()));
@@ -40,19 +41,27 @@ async function answerOnMap(page, step, name, touch) {
   await (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 }
 
-async function mission(page, { age, level, allLetters, viaMap, touch, label }) {
-  await page.click('[data-act="start"]', { force: true });
-  await page.click(`[data-age="${age}"]`, { force: true });
-  await page.click(`#levels [data-level="${level}"]`, { force: true });
-  if (label) await shot(page, label + '-setup');
-  await page.click('[data-act="play"]', { force: true });
-  if (allLetters) {
-    await page.evaluate(() => { window.__game.state.letters = [...window.LETTERS]; });
-    await page.click('[data-act="levels"]', { force: true });
-    await page.click(`#overlay [data-level="${level}"]`, { force: true });
-  }
-  const total = await page.evaluate(() => window.__game.state.letters.length);
-  let wrongs = 0;
+async function mission(page, { lang, mode, practice, age, level, letters, viaMap, touch, label }) {
+  const click = async sel => {
+    await page.waitForSelector(sel, { state: 'attached' });
+    await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel);
+    await page.click(sel, { force: true });
+  };
+  const tag = `${lang} ${mode} L${level}`;
+  await click(`#title [data-lang="${lang}"]`);
+  await click('[data-act="start"]');
+  await click(`[data-age="${age}"]`);
+  await click(`[data-mode-id="${mode}"]`);
+  await click(`#levels [data-level="${level}"]`);
+  if (practice) await click('[data-act="practice"]');
+  if (label) { await page.waitForTimeout(500); await shot(page, label + '-setup'); }
+  await click('[data-act="play"]');
+  await page.evaluate(([from, to]) => {
+    const g = window.__game;
+    g.state.letters = window.LETTERS.slice(from, to).map((l, i) => ({ ...l, message: i % window.MESSAGES.length }));
+    g.startLetter();
+  }, letters);
+  const total = letters[1] - letters[0];
   for (let i = 0; i < total; i++) {
     for (const step of ['continent', 'country', 'city']) {
       await page.waitForFunction(s => window.__game.state && !window.__game.state.locked && document.querySelector(`[data-mode="${s}"]`), step);
@@ -62,53 +71,75 @@ async function mission(page, { age, level, allLetters, viaMap, touch, label }) {
         const buttons = [...document.querySelectorAll('[data-choice]')].map(b => b.dataset.choice);
         const pool = buttons.length ? buttons
           : step === 'continent' ? ['Africa', 'Europe', 'Asia']
-          : step === 'country' ? window.OTHER_COUNTRIES[window.COUNTRIES[letter.country].continent].slice(0, 2)
-          : window.COUNTRIES[letter.country].cities.map(c => c.name).slice(3);
+          : step === 'country' ? window.OTHER_COUNTRIES[window.COUNTRIES[letter.country].continent]
+          : window.COUNTRIES[letter.country].cities.map(c => c.name);
         return { right, wrong: pool.find(n => n !== right) };
       }, step);
-      const useMap = level === 5 || viaMap;
       if (label && i === 0) await shot(page, `${label}-${step}`);
+      const names = await page.evaluate(() => document.querySelectorAll('#map .tag, #map .pin').length);
+      if (mode === 'blind') check(names === 0, `${tag} ${step}: the mystery map shows names or dots`);
+      const useMap = mode === 'blind' || level === 5 || viaMap;
       const before = await page.evaluate(() => window.__game.state.wrong);
-      if (useMap) await answerOnMap(page, step, wrong, touch); else await page.click(`[data-choice="${wrong}"]`, { force: true });
+      if (useMap) await answerOnMap(page, step, wrong, touch); else await click(`[data-choice="${wrong}"]`);
       await page.waitForTimeout(350);
-      const after = await page.evaluate(() => window.__game.state.wrong);
-      check(after === before + 1, `L${level} ${step}: wrong pick "${wrong}" not counted (letter ${i})`);
-      wrongs++;
+      check(await page.evaluate(() => window.__game.state.wrong) === before + 1, `${tag} ${step}: wrong pick "${wrong}" not counted (for ${right})`);
       if (label && i === 0) await shot(page, `${label}-${step}-wrong`);
-      if (useMap) await answerOnMap(page, step, right, touch); else await page.click(`[data-choice="${right}"]`, { force: true });
+      if (practice) await click('[data-act="showme"]');
+      if (useMap) await answerOnMap(page, step, right, touch); else await click(`[data-choice="${right}"]`);
       const locked = await page.evaluate(() => window.__game.state.locked);
-      check(locked, `L${level} ${step}: correct answer "${right}" not accepted (letter ${i})`);
+      check(locked, `${tag} ${step}: correct answer "${right}" not accepted`);
       if (!locked) return;
+      if (label && i === 0) { await page.waitForTimeout(300); await shot(page, `${label}-${step}-right`); }
     }
-    await page.waitForSelector('[data-act="next"]', { timeout: 10000 });
+    if (label && i === 0) { await page.waitForTimeout(1500); await shot(page, label + '-sleigh'); }
+    await page.waitForSelector('[data-act="next"]', { timeout: 15000 });
     if (label && i === 0) { await page.waitForTimeout(900); await shot(page, label + '-delivery'); }
-    await page.click('[data-act="next"]', { force: true });
+    if (i === 1) { // reload in the middle of a mission and carry on
+      await page.reload();
+      await click('#resume');
+      check(await page.evaluate(() => window.__game.state.index) === 2, `${tag}: mission not restored after reload`);
+      check(await page.evaluate(() => window.I18N.lang) === lang, `${tag}: language not remembered`);
+      continue;
+    }
+    await click('[data-act="next"]');
   }
   await page.waitForSelector('#final.active');
-  const s = await page.evaluate(() => ({ ...window.__game.state, delivered: window.__game.state.delivered.length }));
-  check(s.delivered === total && s.correct === total * 3 && s.wrong === wrongs && s.score > 0, `L${level}: bad totals ${JSON.stringify([s.delivered, s.correct, s.wrong, s.score])}`);
-  if (label) { await page.waitForTimeout(600); await shot(page, label + '-final'); }
-  console.log(`OK age ${age} level ${level}${viaMap ? ' (map taps)' : ''}: ${s.delivered}/${total} delivered, score ${s.score}`);
-  await page.click('[data-act="setup"]', { force: true });
-  await page.click('#setup [data-act="title"]', { force: true });
+  const s = await page.evaluate(() => ({ ...window.__game.state, delivered: window.__game.state.delivered.length, saved: localStorage.getItem('swa-mission') }));
+  check(s.delivered === total && s.correct === total * 3 && s.wrong === total * 3 && (practice ? s.score === 0 && s.stars === 0 : s.score > 0) && !s.saved,
+    `${tag}: bad totals ${JSON.stringify([s.delivered, s.correct, s.wrong, s.score, s.saved])}`);
+  if (label) { await page.waitForTimeout(700); await shot(page, label + '-final'); }
+  await click('#final [data-act="album"]');
+  await page.waitForTimeout(600);
+  check(await page.evaluate(() => document.querySelectorAll('#cards .card-front').length) === total, `${tag}: album does not show ${total} postcards`);
+  if (label) await shot(page, label + '-album');
+  console.log(`OK ${tag}${practice ? ' practice' : ''}, age ${age}: ${s.delivered}/${total} delivered, score ${s.score}`);
 }
 
-const viewports = { desktop: [{ width: 1280, height: 800 }, false], tablet: [{ width: 1024, height: 768 }, true], phone: [{ width: 390, height: 844 }, true] };
-const runs = {
-  desktop: [{ age: '8-9', level: 1, allLetters: true, label: 'desktop' }, { age: '6-7', level: 2, viaMap: true }, { age: '10-12', level: 3 }],
-  tablet: [{ age: '10-12', level: 4 }, { age: '10-12', level: 5, allLetters: true, label: 'tablet' }],
-  phone: [{ age: '6-7', level: 1, viaMap: true, label: 'phone' }],
-};
-await Promise.all(Object.entries(runs).map(async ([device, list]) => {
-  const [viewport, touch] = viewports[device];
+const sizes = { desktop: [{ width: 1280, height: 800 }, false], tablet: [{ width: 1024, height: 768 }, true], phone: [{ width: 390, height: 844 }, true] };
+// Every letter is played both with clues and on the mystery map.
+const runs = [
+  { size: 'desktop', lang: 'en', mode: 'clues', age: '8-9', level: 1, letters: [0, 4], label: 'desktop-clues' },
+  { size: 'phone', lang: 'el', mode: 'clues', age: '6-7', level: 2, letters: [4, 8], viaMap: true, label: 'phone-clues' },
+  { size: 'desktop', lang: 'el', mode: 'clues', age: '10-12', level: 3, letters: [8, 12] },
+  { size: 'phone', lang: 'en', mode: 'clues', age: '10-12', level: 4, letters: [12, 16] },
+  { size: 'tablet', lang: 'en', mode: 'clues', age: '10-12', level: 5, letters: [16, 20], practice: true },
+  { size: 'tablet', lang: 'el', mode: 'clues', age: '6-7', level: 1, letters: [20, 24], viaMap: true },
+  { size: 'tablet', lang: 'el', mode: 'blind', age: '10-12', level: 5, letters: [0, 4], label: 'tablet-blind' },
+  { size: 'phone', lang: 'en', mode: 'blind', age: '8-9', level: 4, letters: [4, 8] },
+  { size: 'desktop', lang: 'en', mode: 'blind', age: '8-9', level: 3, letters: [8, 12] },
+  { size: 'desktop', lang: 'el', mode: 'blind', age: '8-9', level: 2, letters: [12, 16], practice: true },
+  { size: 'phone', lang: 'el', mode: 'blind', age: '6-7', level: 1, letters: [16, 20], label: 'phone-blind' },
+  { size: 'desktop', lang: 'en', mode: 'blind', age: '10-12', level: 5, letters: [20, 24] },
+];
+// PART=1/2 and PART=2/2 play half of the runs each, so that two processes can share the work.
+const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+await Promise.all(runs.filter((_, i) => i % parts === part - 1).map(async (run, i) => {
+  const [viewport, touch] = sizes[run.size];
   const page = await open(viewport, touch);
-  await page.waitForTimeout(500);
-  await shot(page, device + '-title');
-  try {
-    for (const r of list) await mission(page, { touch, ...r });
-  } catch (e) {
-    problems.push(`${device}: ${e.message.split('\n')[0]}`);
-    await shot(page, device + '-failure');
+  if (run.label) { await page.click(`#title [data-lang="${run.lang}"]`, { force: true }); await page.waitForTimeout(500); await shot(page, run.label + '-title'); }
+  try { await mission(page, { touch, ...run }); } catch (e) {
+    problems.push(`run ${i} (${run.size} ${run.mode} L${run.level}): ${e.message.split('\n')[0]}`);
+    await shot(page, `failure-${i}`);
   }
 }));
 await browser.close();

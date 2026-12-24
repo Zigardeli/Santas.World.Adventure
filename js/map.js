@@ -7,6 +7,7 @@
   const project = (lon, lat) => [(lon + 180) * 100, (miller(85) - miller(lat)) * 100];
   const WORLD = [-176, -72, 180, 80];
   const MAX_Y = project(0, -85)[1];
+  const unproject = (x, y) => [x / 100 - 180, Math.atan(Math.sinh((miller(85) - y / 100) * RAD / 1.25)) / (0.8 * RAD)];
 
   const el = (tag, attrs = {}, parent) => {
     const n = document.createElementNS(NS, tag);
@@ -29,6 +30,14 @@
       for (const lat of [-60, -30, 0, 30, 60]) {
         const y = project(0, lat)[1];
         el('line', { x1: 0, x2: 36000, y1: y, y2: y, class: lat ? '' : 'equator' }, grid);
+      }
+      // Shallow water around every coast. It is slow to paint, so it has its own layer and hides while the map moves.
+      this.coast = el('svg', { class: 'coast', 'aria-hidden': 'true' }, host);
+      el('path', { d: window.WORLD_MAP.map(c => Object.values(c.parts).join('')).join(''), class: 'shallows' }, this.coast);
+      const sea = el('g', { class: 'sea-life' }, this.svg);
+      for (const [kind, lon, lat] of [['whale', -140, 8], ['boat', -36, 30], ['whale', 78, -38], ['boat', -112, -38], ['fish', -18, -28], ['fish', 168, 28]]) {
+        const [x, y] = project(lon, lat);
+        el('g', { transform: `translate(${x} ${y}) scale(18)` }, sea).innerHTML = window.Art.seaLife[kind];
       }
       const land = el('g', {}, this.svg);
       this.groups = {};
@@ -69,7 +78,14 @@
       v.cx = Math.min(Math.max(v.cx, 0), 36000);
       v.cy = Math.min(Math.max(v.cy, 1000), MAX_Y - 2000);
       const h = v.w * ph / pw;
-      this.svg.setAttribute('viewBox', `${v.cx - v.w / 2} ${v.cy - h / 2} ${v.w} ${h}`);
+      const box = `${v.cx - v.w / 2} ${v.cy - h / 2} ${v.w} ${h}`;
+      if (box !== this.box) {
+        this.box = box;
+        this.svg.setAttribute('viewBox', box);
+        this.coast.classList.add('moving');
+        clearTimeout(this.settle);
+        this.settle = setTimeout(() => { this.coast.setAttribute('viewBox', this.box); this.coast.classList.remove('moving'); }, 160);
+      }
       const k = v.w / pw, small = pw < 520 ? .8 : 1;
       this.separateTags(k, small);
       for (const i of this.items) i.node.setAttribute('transform', `translate(${i.x} ${i.y + (i.dy || 0) * k}) scale(${i.half ? k * small : k})`);
@@ -183,19 +199,21 @@
         tag: tag && tag.dataset.kind === 'area' ? tag.dataset.tag : null,
         country: path && path.dataset.country,
         continent: path && path.dataset.continent,
+        lonlat: unproject(mx, my),
+        km: k / 100 * 111, // kilometres per screen pixel, near enough for tolerance checks
       });
     }
 
     // ---- highlighting ----
     clear() {
       this.svg.removeAttribute('data-mode');
-      this.svg.querySelectorAll('.choice,.right,.wrong,.glow,.dim,.active').forEach(n => n.classList.remove('choice', 'right', 'wrong', 'glow', 'dim', 'active'));
+      this.svg.querySelectorAll('.choice,.right,.wrong,.glow,.dim,.active,.visited').forEach(n => n.classList.remove('choice', 'right', 'wrong', 'glow', 'dim', 'active', 'visited'));
       this.tagLayer.textContent = this.pinLayer.textContent = this.fxLayer.textContent = '';
       this.items = [];
       this.pins = [];
     }
 
-    setMode(mode) { this.svg.dataset.mode = mode; }
+    setMode(mode) { this.svg.dataset.mode = this.coast.dataset.mode = mode; }
     continent(name, cls) { this.groups[name].classList.add(cls); }
     country(name, cls, continent) {
       this.svg.querySelectorAll(`path[data-country="${name}"]`).forEach(p => {
@@ -224,12 +242,24 @@
       this.apply();
     }
 
-    pin(city, showLabel) {
+    pin(city, text, showLabel) {
       const item = this.item(this.pinLayer, city.lon, city.lat, city.name, 'pin' + (showLabel ? '' : ' nolabel'), 'pin');
       el('circle', { r: 16, class: 'hit' }, item.node);
       el('circle', { r: 7, class: 'dot' }, item.node);
       const pos = { r: [12, 5, 'start'], l: [-12, 5, 'end'], t: [0, -13, 'middle'], b: [0, 24, 'middle'] }[city.label];
-      el('text', { x: pos[0], y: pos[1], 'text-anchor': pos[2] }, item.node).textContent = city.name;
+      el('text', { x: pos[0], y: pos[1], 'text-anchor': pos[2] }, item.node).textContent = text;
+      this.pins.push(item);
+      this.apply();
+    }
+
+    // A small cross where the player tapped, and a present on a visited city.
+    cross([lon, lat]) {
+      this.item(this.fxLayer, lon, lat, 'cross', 'cross', 'fx').node.innerHTML = '<path d="M-8 -8L8 8M8 -8L-8 8"/>';
+      this.apply();
+    }
+    present(city) {
+      const item = this.item(this.pinLayer, city.lon, city.lat, city.name, 'pin gift', 'pin');
+      item.node.innerHTML = `<circle r="16" class="hit"/>${window.Art.gift()}`;
       this.pins.push(item);
       this.apply();
     }
@@ -245,7 +275,7 @@
       const sleigh = { node: el('g', { class: 'sleigh' }, this.fxLayer), x, y };
       sleigh.node.innerHTML = `<g>${window.Art.sleigh()}</g>`;
       const [w, h] = this.size();
-      const from = [-w * .45, -h * .45], mid = [-w * .1, -h * .5], to = [0, -34];
+      const from = [-w * .5, -h * .4], mid = [-w * .1, -h * .5], to = [-10, -40];
       return new Promise(resolve => {
         const t0 = performance.now(), ms = 1700;
         let done = false;
