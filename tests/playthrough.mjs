@@ -21,6 +21,11 @@ async function open(viewport, touch) {
   return page;
 }
 const shot = (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
+// Windows slide in: click a button only when it has stopped moving.
+const still = (page, sel) => page.evaluate(async s => {
+  const at = () => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.x, r.y, r.width].map(Math.round).join(); };
+  for (let i = 0, same = 0, was = at(); i < 60 && same < 5; i++) { await new Promise(requestAnimationFrame); const now = at(); same = now === was ? same + 1 : 0; was = now; }
+}, sel);
 const settled = page => page.waitForTimeout(1100);
 
 // Screen position of a lon/lat on the live map (same projection as js/map.js).
@@ -55,6 +60,7 @@ async function mission(page, { lang, mode, practice, age, level, letters, viaMap
   const click = async sel => {
     await page.waitForSelector(sel, { state: 'attached' });
     await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel);
+    await still(page, sel);
     await page.click(sel, { force: true });
   };
   const tag = `${lang} ${mode} L${level}`;
