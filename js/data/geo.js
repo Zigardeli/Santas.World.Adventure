@@ -1,6 +1,6 @@
 // Geographical database (English + Greek). Country keys must match the names in world-map.js.
-// Add a city: ci(name, greekName, lat, lon, labelSide). To make it a destination, add a 7th argument
-// dest(art, clueEn[easy,hard], clueEl[easy,hard], factEn, factEl, moreEn, moreEl); `art` is a key in landmarks.js.
+// Add a city: ci(name, greekName, lat, lon, labelSide), and its letter, clues and facts as one row in destinations.js.
+// The best known destinations have them here instead: dest(art, clueEn[easy,hard], clueEl[easy,hard], factEn, factEl, moreEn, moreEl).
 // bbox is [west, south, east, north].
 (function () {
   const t = (en, el) => ({ en, el });
@@ -90,8 +90,8 @@
         ci('Marseille', 'Μασσαλία', 43.2965, 5.3698, 'b'), ci('Lyon', 'Λυών', 45.764, 4.8357, 'r'), ci('Bordeaux', 'Μπορντό', 44.8378, -0.5792, 'l'), ci('Brest', 'Βρέστη', 48.3904, -4.4861, 't'),
       ]),
     'Spain': co('Europe', 'Ισπανία', [-9.4, 36, 3.4, 43.8],
-      ['In my country we dance flamenco and speak Spanish.', 'My country shares a big peninsula with Portugal.'],
-      ['Στη χώρα μου χορεύουμε φλαμένκο και μιλάμε ισπανικά.', 'Η χώρα μου μοιράζεται μια μεγάλη χερσόνησο με την Πορτογαλία.'],
+      ['In my country we dance flamenco and play the guitar.', 'My country shares a big peninsula with Portugal.'],
+      ['Στη χώρα μου χορεύουμε φλαμένκο και παίζουμε κιθάρα.', 'Η χώρα μου μοιράζεται μια μεγάλη χερσόνησο με την Πορτογαλία.'],
       'Spanish is spoken by hundreds of millions of people around the world.', 'Ισπανικά μιλούν εκατοντάδες εκατομμύρια άνθρωποι σε όλο τον κόσμο.', [
         ci('Barcelona', 'Βαρκελώνη', 41.3874, 2.1686, 't', dest('sagrada',
           ['My city is by the sea and has a giant church that is still being finished.', 'The architect Gaudí filled my city with colourful buildings.'],
@@ -275,6 +275,13 @@
           'Sydney is famous for its Opera House, with roofs like white sails!', 'Το Σίδνεϊ είναι διάσημο για την Όπερά του, με στέγες σαν λευκά πανιά!',
           "Australia's capital is Canberra, not Sydney.", 'Πρωτεύουσα της Αυστραλίας είναι η Καμπέρα και όχι το Σίδνεϊ.')),
         ci('Melbourne', 'Μελβούρνη', -37.8136, 144.9631, 'b'), ci('Perth', 'Περθ', -31.9505, 115.8605, 'r'), ci('Darwin', 'Ντάργουιν', -12.4634, 130.8456, 't'), ci('Brisbane', 'Μπρίσμπεϊν', -27.4698, 153.0251, 'r'),
+      ]),
+    'New Zealand': co('Oceania', 'Νέα Ζηλανδία', [166.3, -47.4, 178.7, -34.3],
+      ['My country has two big islands, and the kiwi, a bird that cannot fly, lives there.', 'The Māori people call my country "Aotearoa", often translated as "land of the long white cloud".'],
+      ['Η χώρα μου έχει δύο μεγάλα νησιά και εκεί ζει το κίουι, ένα πουλί που δεν πετάει.', 'Οι Μαορί λένε τη χώρα μου «Αοτεαρόα», που συχνά μεταφράζεται «χώρα του μακριού λευκού σύννεφου».'],
+      'New Zealand has many more sheep than people!', 'Η Νέα Ζηλανδία έχει πολύ περισσότερα πρόβατα από ανθρώπους!', [
+        ci('Auckland', 'Όκλαντ', -36.8509, 174.7645, 'l'), ci('Wellington', 'Ουέλινγκτον', -41.2866, 174.7756, 'r'), ci('Rotorua', 'Ροτορούα', -38.1368, 176.2497, 'r'),
+        ci('Christchurch', 'Κράιστσερτς', -43.5321, 172.6362, 'r'), ci('Queenstown', 'Κουίνσταουν', -45.0312, 168.6626, 'l'),
       ]),
   };
 })();

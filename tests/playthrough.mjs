@@ -127,9 +127,11 @@ async function mission(page, { lang, mode, practice, age, level, letters, viaMap
     await click('[data-act="next"]');
   }
   await page.waitForSelector('#final.active');
+  // Every second letter is played without the tip; in level 1 the answer lights up after one mistake.
+  const solo = practice ? 0 : Math.floor(total / 2) * (level > 1 ? 3 : mode === 'blind' ? 1 : 0);
   const s = await page.evaluate(() => ({ ...window.__game.state, delivered: window.__game.state.delivered.length, saved: localStorage.getItem('swa-mission') }));
-  check(s.delivered === total && s.correct === total * 3 && s.wrong === total * 3 && (practice ? s.score === 0 && s.stars === 0 : s.score > 0) && !s.saved,
-    `${tag}: bad totals ${JSON.stringify([s.delivered, s.correct, s.wrong, s.score, s.saved])}`);
+  check(s.delivered === total && s.correct === total * 3 && s.wrong === total * 3 && s.solo === solo && (practice ? s.score === 0 && s.stars === 0 : s.score > 0) && !s.saved,
+    `${tag}: bad totals ${JSON.stringify([s.delivered, s.correct, s.wrong, s.solo, s.score, s.saved])}`);
   if (label) { await page.waitForTimeout(700); await shot(page, label + '-final'); }
   await click('#final [data-act="album"]');
   await page.waitForTimeout(600);
@@ -139,7 +141,7 @@ async function mission(page, { lang, mode, practice, age, level, letters, viaMap
 }
 
 const sizes = { desktop: [{ width: 1280, height: 800 }, false], tablet: [{ width: 1024, height: 768 }, true], phone: [{ width: 390, height: 844 }, true] };
-// Every letter is played both with clues and on the mystery map.
+// The best known letters and New Zealand, both with clues and on the mystery map. ALL=1 plays the other letters instead.
 const runs = [
   { size: 'desktop', lang: 'en', mode: 'clues', age: '8-9', level: 1, letters: [0, 4], label: 'desktop-clues' },
   { size: 'phone', lang: 'el', mode: 'clues', age: '6-7', level: 2, letters: [4, 8], viaMap: true, label: 'phone-clues' },
@@ -153,7 +155,13 @@ const runs = [
   { size: 'desktop', lang: 'el', mode: 'blind', age: '8-9', level: 2, letters: [12, 16], practice: true },
   { size: 'phone', lang: 'el', mode: 'blind', age: '6-7', level: 1, letters: [16, 20], label: 'phone-blind' },
   { size: 'desktop', lang: 'en', mode: 'blind', age: '10-12', level: 5, letters: [20, 24] },
+  { size: 'phone', lang: 'el', mode: 'clues', age: '8-9', level: 3, letters: [104, 108] },
+  { size: 'tablet', lang: 'el', mode: 'blind', age: '8-9', level: 2, letters: [104, 108] },
 ];
+if (process.env.ALL) {
+  runs.length = 0;
+  for (let from = 24, i = 0; from < 104; from += 4) for (const mode of ['clues', 'blind']) runs.push({ size: ['phone', 'desktop', 'tablet'][i % 3], lang: i % 2 ? 'en' : 'el', mode, age: '8-9', level: 2 + i++ % 4, letters: [from, from + 4] });
+}
 // PART=1/2 and PART=2/2 play half of the runs each, so that two processes can share the work.
 const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
 await Promise.all(runs.filter((_, i) => i % parts === part - 1).map(async (run, i) => {

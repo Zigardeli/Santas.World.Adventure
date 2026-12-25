@@ -40,6 +40,7 @@ for (const [name, country] of Object.entries(window.COUNTRIES)) {
     properties: { key: GROUPED.has(name) && f.properties.region || f.properties.name || f.properties.adm1_code, source: f.properties },
     geometry: { type: 'MultiPolygon', coordinates: polygons(f.geometry)
       .filter(p => name !== 'France' || Math.abs(p[0][0][0]) < 20) // overseas regions are far outside the view
+      .filter(p => name !== 'New Zealand' || p[0].some(([lon, lat]) => lon > w && lon < e && lat > s && lat < n)) // so are its distant islands
       .map(p => p.map(r => r.map(project))) },
   })).filter(f => f.geometry.coordinates.length);
   let topo = topology({ r: { type: 'FeatureCollection', features } });

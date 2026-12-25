@@ -59,6 +59,8 @@ async function worker() {
         if ((await state()).wrong !== 1) problems.push(`${name} L${level}: same wrong region counted twice`);
       }
       if (!spots.right) { if (level === 3 && mode === 'blind') small.push(name); continue; }
+      // The wrong pick may have moved the map to show its name: go back to the first view.
+      await page.evaluate(() => { const g = window.__game; g.map.fly(window.COUNTRIES[g.state.letters[0].country].bbox, 0); });
       const before = await state();
       await page.mouse.click(...spots.right);
       const s = await state();
@@ -68,10 +70,12 @@ async function worker() {
     }
   }
 }
-for (let i = part - 1; i < 24; i += parts) jobs.push(i);
+globalThis.window = {};
+for (const f of ['geo', 'letters', 'destinations']) await import(`../js/data/${f}.js`);
+for (let i = part - 1; i < window.LETTERS.length; i += parts) jobs.push(i);
 await Promise.all([worker(), worker(), worker(), worker()]);
 await browser.close();
-const shared = await (async () => { globalThis.window = {}; await import('../js/data/regions.js'); return Object.values(window.REGIONS).flat().filter(r => r.cities?.length > 1).length; })();
+const shared = await (async () => { await import('../js/data/regions.js'); return Object.values(window.REGIONS).flat().filter(r => r.cities?.length > 1).length; })();
 if (shared) problems.push(shared + ' regions hold more than one city');
 console.log(`${tapped} region taps checked; regions too small for an away-from-city tap: ${small.join(', ') || 'none'}`);
 console.log(problems.length ? 'PROBLEMS:\n' + [...new Set(problems)].join('\n') : 'ALL CHECKS PASSED');

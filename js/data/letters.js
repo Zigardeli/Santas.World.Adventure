@@ -35,7 +35,7 @@ window.IN_PLACE = {
     Europe: 'στην Ευρώπη', Asia: 'στην Ασία', Africa: 'στην Αφρική', 'North America': 'στη Βόρεια Αμερική', 'South America': 'στη Νότια Αμερική', Oceania: 'στην Ωκεανία',
     Greece: 'στην Ελλάδα', Italy: 'στην Ιταλία', France: 'στη Γαλλία', Spain: 'στην Ισπανία', 'United Kingdom': 'στο Ηνωμένο Βασίλειο', Japan: 'στην Ιαπωνία', China: 'στην Κίνα', India: 'στην Ινδία',
     Egypt: 'στην Αίγυπτο', Kenya: 'στην Κένυα', 'South Africa': 'στη Νότια Αφρική', 'United States': 'στις Ηνωμένες Πολιτείες', Canada: 'στον Καναδά', Mexico: 'στο Μεξικό',
-    Brazil: 'στη Βραζιλία', Argentina: 'στην Αργεντινή', Peru: 'στο Περού', Australia: 'στην Αυστραλία',
+    Brazil: 'στη Βραζιλία', Argentina: 'στην Αργεντινή', Peru: 'στο Περού', Australia: 'στην Αυστραλία', 'New Zealand': 'στη Νέα Ζηλανδία',
     Heraklion: 'στο Ηράκλειο', Athens: 'στην Αθήνα', Thessaloniki: 'στη Θεσσαλονίκη', Rome: 'στη Ρώμη', Paris: 'στο Παρίσι', Barcelona: 'στη Βαρκελώνη', London: 'στο Λονδίνο',
     Tokyo: 'στο Τόκιο', Kyoto: 'στο Κιότο', Sapporo: 'στο Σαπόρο', Beijing: 'στο Πεκίνο', Agra: 'στην Άγκρα', Cairo: 'στο Κάιρο', Nairobi: 'στο Ναϊρόμπι', 'Cape Town': 'στο Κέιπ Τάουν',
     'New York': 'στη Νέα Υόρκη', Toronto: 'στο Τορόντο', 'Mexico City': 'στην Πόλη του Μεξικού', 'Rio de Janeiro': 'στο Ρίο ντε Τζανέιρο', Manaus: 'στο Μανάους', 'Brasília': 'στην Μπραζίλια',

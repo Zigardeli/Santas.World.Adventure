@@ -316,12 +316,16 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
 .album-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 20px; margin-bottom: 12px; }
 #album-map { aspect-ratio: 2.1; max-height: 46vh; width: 100%; border-radius: 18px; overflow: hidden; border: 4px solid #fff; box-shadow: 0 4px 14px #0004; }
 #album-empty { margin-top: 12px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 18px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 8px; }
+#cards h2 { margin: 20px 0 0; font-size: 1.2rem; text-align: left; }
+#cards h2 small { opacity: .7; }
+.solo { color: var(--green); font-weight: 700; white-space: nowrap; }
+.tip-btn small { font-weight: 600; opacity: .8; white-space: nowrap; }
 .cards button { background: none; transition: transform .15s; }
 .cards button:hover { transform: scale(1.04); }
 .cards .card-front { margin: 0; padding: 5px; font-size: .85rem; }
 .cards .flag { width: 24px; height: 24px; }
-.locked { display: grid; place-items: center; min-height: 118px; border-radius: 10px; border: 3px dashed #d9cba6; color: #d9cba6; font-size: 2.4rem; font-weight: 700; }
+.locked { display: grid; place-items: center; min-height: 118px; border-radius: 10px; border: 3px dashed #d9cba6; color: #a08d5c; font-size: 1.05rem; padding: 8px; text-align: center; font-weight: 700; }
 .party { display: flex; justify-content: center; align-items: flex-end; gap: 4px; }
 .party .hero { margin: 0 0 6px; }
 .elf-left, .elf-right { width: min(84px, 12vh); animation: cheer .7s ease-in-out infinite; }

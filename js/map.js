@@ -353,9 +353,9 @@
       if (text) el('text', { y: 26, 'text-anchor': 'middle' }, node).textContent = text;
       this.apply();
     }
-    present(city) {
+    present(city, size = 1) {
       const item = this.item(this.pinLayer, city.lon, city.lat, city.name, 'pin gift', 'pin');
-      item.node.innerHTML = `<circle r="16" class="hit"/>${window.Art.gift()}`;
+      item.node.innerHTML = `<circle r="16" class="hit"/><g transform="scale(${size})">${window.Art.gift()}</g>`;
       this.pins.push(item);
       this.apply();
     }

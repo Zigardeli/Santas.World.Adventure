@@ -2,6 +2,9 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const url = new URL('../index.html', import.meta.url).href, shots = process.env.SHOTS;
+const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+globalThis.window = {};
+for (const f of ['geo', 'letters', 'destinations']) await import(`../js/data/${f}.js`);
 let shown = 0, total = 0;
 const browser = await chromium.launch(), problems = [], check = (ok, msg) => { if (!ok) problems.push(msg); };
 
@@ -81,7 +84,10 @@ async function logic() {
 
 async function phone(width, height) {
   const page = await open({ width, height });
-  for (const [city, step] of [['Heraklion', 0], ['Sydney', 0], ['Toronto', 1], ['Heraklion', 1], ['Heraklion', 2], ['Rio de Janeiro', 2], ['Tokyo', 2], ['Cape Town', 2]]) for (const real of [false, true]) {
+  // ALL=1 looks at the city and country steps of every destination.
+  const list = process.env.ALL ? window.LETTERS.flatMap(l => [[l.city, 2], ...(l === window.LETTERS.find(x => x.country === l.country) ? [[l.city, 1]] : [])]).filter((_, k) => k % parts === part - 1)
+    : [['Heraklion', 0], ['Sydney', 0], ['Toronto', 1], ['Heraklion', 1], ['Heraklion', 2], ['Rio de Janeiro', 2], ['Tokyo', 2], ['Cape Town', 2], ['Queenstown', 1], ['Auckland', 2]];
+  for (const [city, step] of list) for (const real of [false, true]) {
     await load(page, city, step, { mode: 'clues', level: real ? 3 : 2, real });
     const r = await page.evaluate(() => {
       const map = document.querySelector('#map').getBoundingClientRect(), buttons = [...document.querySelectorAll('.zoom button')].map(b => b.getBoundingClientRect());
@@ -100,7 +106,7 @@ async function phone(width, height) {
     if (shots) await page.screenshot({ path: `${shots}/${width}-${city.slice(0, 4)}-${step}-${real ? 'real' : 'drawn'}.png` });
   }
 }
-await Promise.all([logic(), phone(390, 844), phone(360, 640)]);
+await Promise.all([process.env.ALL || logic(), phone(390, 844), phone(360, 640)]);
 await browser.close();
 console.log(`phones: ${shown}/${total} answers visible without scrolling`);
 console.log(problems.length ? 'PROBLEMS:\n' + problems.join('\n') : 'ALL CHECKS PASSED');

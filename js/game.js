@@ -15,6 +15,7 @@
     4: { continents: 7, countries: 9, cities: 99, clue: 1, initialAfter: 99, glowAfter: 4, labels: false, familiar: 11, mult: 1.8, reach: .06, dotsAfter: 4 },
     5: { mapOnly: true, clue: 1, initialAfter: 99, glowAfter: 5, labels: false, mult: 2, reach: .045, dotsAfter: 5 },
   };
+  const NO_HELP = 20; // extra points (times the level) for reading the letter and answering without the tip
   const STEPS = ['continent', 'country', 'city'];
   const KEEP_SOUND = ['zoomin', 'zoomout', 'recentre', 'maplook'];
 
@@ -106,11 +107,11 @@
   }
 
   // ---------- mission ----------
-  // One letter per continent in turn, cities not visited yet first.
+  // One letter per continent in turn: cities not visited yet first, and in the easy levels the best known ones.
   function pickLetters(count) {
-    const fresh = l => prefs.visited.includes(l.city) ? 1 : 0;
+    const wait = l => (prefs.visited.includes(l.city) ? 2 : 0) + (l.far && prefs.level <= 2 ? 1 : 0);
     const piles = shuffle([...new Set(window.LETTERS.map(l => window.COUNTRIES[l.country].continent))])
-      .map(c => shuffle(window.LETTERS.filter(l => window.COUNTRIES[l.country].continent === c)).sort((a, b) => fresh(b) - fresh(a)));
+      .map(c => shuffle(window.LETTERS.filter(l => window.COUNTRIES[l.country].continent === c)).sort((a, b) => wait(b) - wait(a)));
     const out = [];
     while (out.length < count) for (const pile of piles) if (pile.length && out.length < count) out.push(pile.pop());
     const messages = shuffle(window.MESSAGES.map((_, i) => i));
@@ -127,7 +128,7 @@
   function startMission() {
     game = null;
     enterGame();
-    game = { mode: prefs.mode, practice: prefs.practice, letters: pickLetters(AGES[prefs.age].letters), index: 0, score: 0, stars: 0, correct: 0, wrong: 0, delivered: [] };
+    game = { mode: prefs.mode, practice: prefs.practice, letters: pickLetters(AGES[prefs.age].letters), index: 0, score: 0, stars: 0, solo: 0, correct: 0, wrong: 0, delivered: [] };
     startLetter();
   }
 
@@ -240,7 +241,7 @@
     const listen = `<button class="round listen" data-act="listen" aria-label="${t('listen')}" title="${t('listen')}">👂</button>`;
     document.querySelectorAll('#letter .line').forEach(n => n.classList.toggle('look', game.tip && +n.dataset.line === game.step));
     if (!game.tip) {
-      box.innerHTML = `<button class="tip-btn ${game.stepWrong ? 'glow' : ''}" data-act="tip">${t('tip')}</button>${listen}`;
+      box.innerHTML = `<button class="tip-btn ${game.stepWrong ? 'glow' : ''}" data-act="tip">${t('tip')}${bonus() ? ` <small>${t('orBonus', { n: bonus() })}</small>` : ''}</button>${listen}`;
       return;
     }
     const quote = I.lang === 'el' ? ['«', '»'] : ['“', '”'];
@@ -317,7 +318,7 @@
   function applyHelp() {
     const level = LEVELS[prefs.level], mysteryCity = blind() && stepName() === 'city';
     if (mysteryCity && (game.revealed || game.stepWrong >= level.dotsAfter)) addPins(country().cities.map(c => c.name), false);
-    if (game.revealed || game.stepWrong >= level.glowAfter + (mysteryCity ? 1 : 0)) {
+    if (lit()) {
       markOnMap(answer(), 'glow');
       const btn = document.querySelector(`[data-choice="${answer()}"]`);
       if (btn) btn.classList.add('glow');
@@ -457,13 +458,19 @@
     saveMission();
   }
 
+  // Points for managing without the tip, or 0 once it was opened or the answer has lit up.
+  const lit = () => game.revealed || game.stepWrong >= LEVELS[prefs.level].glowAfter + (blind() && stepName() === 'city' ? 1 : 0);
+  const bonus = () => game.practice || game.tip || lit() ? 0 : Math.round(NO_HELP * LEVELS[prefs.level].mult);
+
   function correct(name) {
     const step = stepName(), l = letter(), c = country();
     game.locked = true;
     game.correct++;
     const points = game.practice ? 0 : Math.round([100, 60, 30][Math.min(game.stepWrong, 2)] * LEVELS[prefs.level].mult);
-    game.score += points;
-    game.letterScore += points;
+    const extra = bonus();
+    if (extra) game.solo = (game.solo || 0) + 1;
+    game.score += points + extra;
+    game.letterScore += points + extra;
     window.Sound.play('right');
     if (step === 'city') addPins([name], true);
     else if (blind() || !LEVELS[prefs.level].labels) map.tag(name, position(step, name), label(step, name));
@@ -471,7 +478,7 @@
     const btn = document.querySelector(`[data-choice="${name}"]`);
     if (btn) btn.classList.add('right');
     const fact = step === 'continent' ? L(window.CONTINENTS[name].fact) : step === 'country' ? L(c.fact) : '';
-    say(t('right', { praise: sample(t('praise')), place: (step === 'country' ? flag(name) + ' ' : '') + label(step, name), points: points ? t('points', { n: points }) + '.' : '', fact }), 'yes');
+    say(t('right', { praise: sample(t('praise')), place: (step === 'country' ? flag(name) + ' ' : '') + label(step, name), points: points ? t('points', { n: points }) + (extra ? ` <span class="solo">${t('solo', { n: extra })}</span>` : '') + '.' : '', fact }), 'yes');
     updateHud();
     if (step === 'city') return deliver(l, cityData(l.country, l.city));
     later(() => { game.step++; game.stepWrong = 0; game.revealed = false; prepareStep(); }, 2300);
@@ -560,7 +567,7 @@
       <p class="lead">${t('doneText')}</p>
       <ul class="stats">
         ${stat('✉️', `${game.delivered.length}/${n}`, t('sLetters'))}${stat('🎁', game.delivered.length, t('sGifts'))}${stat('✅', game.correct, t('sRight'))}
-        ${game.practice ? '' : stat('🙈', game.wrong, t('sWrong')) + stat('⭐', `${game.stars}/${n * 3}`, t('sStars')) + stat('🏆', game.score, record ? t('sBest') : t('sScore', { n: prefs.best }))}
+        ${game.practice ? '' : stat('🙈', game.wrong, t('sWrong')) + stat('⭐', `${game.stars}/${n * 3}`, t('sStars')) + stat('📖', `${game.solo || 0}/${n * 3}`, t('sSolo')) + stat('🏆', game.score, record ? t('sBest') : t('sScore', { n: prefs.best }))}
       </ul>
       <ul class="trips">${game.delivered.map(d => `<li>${flag(d.country)} ${L(d.child)} · ${I.city(cityData(d.country, d.city))} <span>${'★'.repeat(d.stars)}</span></li>`).join('')}</ul>
       <div class="row">
@@ -580,12 +587,15 @@
     album ||= new window.WorldMap($('#album-map'), info => { if (info.pin) openCard(info.pin); });
     album.clear();
     album.setReal(prefs.real);
-    for (const d of found) { album.country(d.name, 'visited'); album.present(d.city); }
+    for (const d of found) { album.country(d.name, 'visited'); album.present(d.city, found.length > 40 ? .5 : found.length > 15 ? .7 : 1); }
     album.fly([-168, -58, 180, 78], 0);
     $('#album-count').innerHTML = t('albumText', { n: found.length, all: all.length });
     $('#album-empty').hidden = found.length > 0;
-    $('#cards').innerHTML = all.sort((a, b) => prefs.visited.includes(b.city.name) - prefs.visited.includes(a.city.name)).map(d => prefs.visited.includes(d.city.name)
-      ? `<button data-card="${d.city.name}">${cardFront(d.name, d.city)}</button>` : '<div class="locked">?</div>').join('');
+    $('#cards').innerHTML = Object.keys(window.CONTINENTS).filter(c => all.some(d => window.COUNTRIES[d.name].continent === c)).map(c => {
+      const here = all.filter(d => window.COUNTRIES[d.name].continent === c), mine = here.filter(d => found.includes(d));
+      return `<h2>${window.CONTINENTS[c].icon} ${I.continent(c)} <small>${mine.length}/${here.length}</small></h2><div class="cards">${mine.map(d =>
+        `<button data-card="${d.city.name}">${cardFront(d.name, d.city)}</button>`).join('')}${here.length > mine.length ? `<div class="locked">${t('toFind', { n: here.length - mine.length })}</div>` : ''}</div>`;
+    }).join('');
   }
 
   function openCard(cityName) {

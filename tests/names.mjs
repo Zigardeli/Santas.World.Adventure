@@ -1,11 +1,15 @@
 // Mystery map: every wrong tap inside the country must show a readable red name above the place at once.
+// One destination per country; ALL=1 checks every destination.
 // node tests/names.mjs   (needs Playwright + Chromium; PART=1/2 and PART=2/2 share the work)
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const url = new URL('../index.html', import.meta.url).href, shots = process.env.SHOTS;
 const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
 const browser = await chromium.launch(), problems = {}, jobs = [];
-for (let i = part - 1; i < 24; i += parts) if (!process.env.LETTER || +process.env.LETTER === i) jobs.push(i);
+globalThis.window = {};
+for (const f of ['geo', 'letters', 'destinations']) await import(`../js/data/${f}.js`);
+const all = window.LETTERS.map((_, i) => i).filter(i => process.env.ALL || window.LETTERS.findIndex(l => l.country === window.LETTERS[i].country) === i);
+jobs.push(...(process.env.LETTER ? [+process.env.LETTER] : all.filter((_, k) => k % parts === part - 1)));
 const add = (kind, text) => (problems[kind] ||= []).push(text);
 let taps = 0;
 const sizes = [{ width: 1280, height: 800 }, { width: 390, height: 844 }];
