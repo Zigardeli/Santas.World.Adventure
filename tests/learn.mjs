@@ -41,11 +41,16 @@ console.log('letters until 20 / 108 cities of the world: perfect player', mean((
 
 const { createRequire } = await import('node:module');
 const { chromium } = createRequire(import.meta.url)('playwright');
+// Windows slide in: click a button only when it has stopped moving.
+const still = (page, sel) => page.evaluate(async s => {
+  const at = () => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.x, r.y, r.width].map(Math.round).join(); };
+  for (let i = 0, same = 0, was = at(); i < 60 && same < 5; i++) { await new Promise(requestAnimationFrame); const now = at(); same = now === was ? same + 1 : 0; was = now; }
+}, sel);
 const browser = await chromium.launch();
 async function game(name, { bad, start, mode, size }) {
   const page = await (await browser.newContext({ viewport: size, locale: 'el-GR' })).newPage();
   page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
-  const click = async sel => { await page.waitForSelector(sel, { state: 'attached', timeout: 15000 }); await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await page.click(sel, { force: true }); };
+  const click = async sel => { await page.waitForSelector(sel, { state: 'attached', timeout: 15000 }); await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await still(page, sel); await page.click(sel, { force: true }); };
   await page.goto(new URL('../index.html', import.meta.url).href);
   await page.evaluate(([learnt, mode]) => localStorage.setItem('swa', JSON.stringify({ lang: 'el', age: '10-12', level: 2, mode, some: true, places: ['Greece'], sound: false, learnt })), [start, mode]);
   await page.reload();

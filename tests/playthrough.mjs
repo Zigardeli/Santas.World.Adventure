@@ -45,6 +45,9 @@ async function answerOnMap(page, step, name, touch) {
     [x, y] = [x2, y2];
     if (still) break;
   }
+  // A country's name may have moved away from the map buttons: tap the name, as a player would.
+  const tag = step === 'country' && await page.evaluate(n => { const r = document.querySelector(`#map .tag[data-tag="${n}"]`)?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }, name);
+  if (tag) [x, y] = tag;
   await (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 }
 

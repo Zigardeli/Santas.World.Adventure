@@ -2,6 +2,11 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const url = new URL('../index.html', import.meta.url).href, shots = process.env.SHOTS;
+// Windows slide in: click a button only when it has stopped moving.
+const still = (page, sel) => page.evaluate(async s => {
+  const at = () => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.x, r.y, r.width].map(Math.round).join(); };
+  for (let i = 0, same = 0, was = at(); i < 60 && same < 5; i++) { await new Promise(requestAnimationFrame); const now = at(); same = now === was ? same + 1 : 0; was = now; }
+}, sel);
 const browser = await chromium.launch(), problems = [], check = (ok, msg) => { if (!ok) problems.push(msg); };
 
 // `steps`: the steps that must be asked for a letter from each country.
@@ -9,7 +14,7 @@ async function play({ name, lang = 'el', mode, level, places, steps, letters, si
   const page = await (await browser.newContext({ viewport: size, locale: 'el-GR' })).newPage();
   page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
   page.on('console', m => m.type() === 'error' && problems.push(`${name}: ${m.text()}`));
-  const click = async sel => { await page.waitForSelector(sel, { state: 'attached' }); await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await page.click(sel, { force: true }); };
+  const click = async sel => { await page.waitForSelector(sel, { state: 'attached' }); await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await still(page, sel); await page.click(sel, { force: true }); };
   const shot = n => shots && page.screenshot({ path: `${shots}/${name}-${n}.png` });
   await page.goto(url);
   await click(`#title [data-lang="${lang}"]`);
@@ -75,7 +80,7 @@ async function play({ name, lang = 'el', mode, level, places, steps, letters, si
 async function live(size, name) {
   const page = await (await browser.newContext({ viewport: size, locale: 'el-GR' })).newPage();
   page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
-  const click = async sel => { await page.waitForSelector(sel, { state: 'attached' }); await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await page.click(sel, { force: true }); };
+  const click = async sel => { await page.waitForSelector(sel, { state: 'attached' }); await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await still(page, sel); await page.click(sel, { force: true }); };
   const state = () => page.evaluate(() => { const g = window.__game.state; return { step: g.step, score: g.score, locked: g.locked, index: g.index, city: g.letters[g.index].city, countries: g.letters.map(l => l.country), cities: g.letters.map(l => l.city), delivered: g.delivered.length, ask: document.querySelector('#ask b').textContent, mode: document.querySelector('#game [data-mode], #map[data-mode]')?.dataset.mode, open: document.querySelector('#overlay').className, said: document.querySelector('#say.show')?.textContent || '' }; });
   const set = async picks => { await click('[data-act="settings"]'); for (const p of picks) await click('#overlay ' + p); if (shots && picks.length === 1) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${name}-settings.png` }); } await click('#overlay [data-act="close"]'); await page.waitForTimeout(1100); };
   const answer = async () => { await click(`[data-choice="${await page.evaluate(() => window.__game.answer)}"]`); };
