@@ -43,6 +43,10 @@ async function worker(w) {
     for (const [x, y] of some) {
       await load();
       await page.mouse.click(x, y);
+      if (taps % 2) { // a letter that grows meanwhile makes the map smaller: the name must still end up in sight
+        await page.waitForTimeout(60);
+        await page.evaluate(() => { const d = document.createElement('div'); d.style.height = '34px'; document.querySelector('#panel').append(d); });
+      }
       await page.waitForTimeout(900);
       const r = await page.evaluate(() => {
         const g = window.__game, s = g.state, say = document.querySelector('#say.show')?.getBoundingClientRect(), host = document.querySelector('#map').getBoundingClientRect();

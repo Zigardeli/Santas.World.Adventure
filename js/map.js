@@ -73,12 +73,14 @@
         const [w, h] = this.size(), [w0, h0] = known;
         if (w === w0 && h === h0) return;
         known = [w, h];
+        const named = this.named;
         if (w === w0 && this.moved) { // keep what the player was looking at, from the top edge
           cancelAnimationFrame(this.raf);
           this.flying = false;
           this.view.cy += (h - h0) / 2 * this.view.w / w;
           this.apply();
         } else this.fly(this.target, Math.max(0, (this.landing || 0) - performance.now())); // a flight goes on, to its new end
+        if (named && !this.flying) this.reveal(...named); // the name of a wrong pick stays readable
       }).observe(host);
       this.fly(WORLD, 0);
     }
@@ -191,6 +193,7 @@
     fly(bbox, ms = 900) {
       this.target = bbox;
       this.moved = false;
+      this.named = null;
       this.landing = performance.now() + ms;
       this.animate(this.viewFor(bbox), ms);
     }
@@ -219,6 +222,7 @@
 
     zoom(factor, px, py) {
       this.moved = true;
+      this.named = null;
       this.flying = false;
       cancelAnimationFrame(this.raf);
       const r = this.svg.getBoundingClientRect();
@@ -255,6 +259,7 @@
         } else if (moved > 6) {
           const k = this.view.w / this.svg.getBoundingClientRect().width;
           this.moved = true;
+          this.named = null;
           this.view.cx -= dx * k; this.view.cy -= dy * k;
           this.apply();
         }
@@ -387,6 +392,7 @@
     reveal(id, bottom) {
       const item = this.items.find(i => i.id === id);
       if (!item) return;
+      this.named = [id, bottom];
       const host = this.host.getBoundingClientRect(), r = item.node.getBoundingClientRect(), k = this.view.w / host.width;
       const over = (lo, hi, min, max) => lo < min ? lo - min : hi > max ? Math.max(0, Math.min(hi - max, lo - min)) : 0;
       const dx = over(r.left, r.right, host.left + 8, host.right - 62), dy = over(r.top, r.bottom, host.top + 8, host.bottom - bottom - 8);
