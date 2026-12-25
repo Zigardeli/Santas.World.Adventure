@@ -45,6 +45,7 @@ node tests/content.mjs            # texts, clues and pictures of every destinati
 node tests/regions.mjs            # checks the coloured regions of every destination
 node tests/names.mjs              # every wrong pick shows its name in red
 node tests/learn.mjs              # step by step: unlocking and locking cities
+node tests/music.mjs              # background music: tunes, buttons, memory
 node tests/places.mjs             # playing with only some countries
 node tests/details.mjs            # saved wrong picks, borders between areas, phone layout
 # ALL=1 with playthrough, names or details covers all 108 destinations; PART=1/4 runs a quarter
