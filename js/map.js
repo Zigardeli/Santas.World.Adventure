@@ -75,6 +75,7 @@
         known = [w, h];
         if (w === w0 && this.moved) { // keep what the player was looking at, from the top edge
           cancelAnimationFrame(this.raf);
+          this.flying = false;
           this.view.cy += (h - h0) / 2 * this.view.w / w;
           this.apply();
         } else this.fly(this.target, Math.max(0, (this.landing || 0) - performance.now())); // a flight goes on, to its new end
@@ -197,12 +198,14 @@
     animate(to, ms) {
       cancelAnimationFrame(this.raf);
       const from = { ...this.view };
-      if (!ms || document.hidden) { this.view = to; return this.apply(); }
+      this.flying = !!ms && !document.hidden;
+      if (!this.flying) { this.view = to; return this.apply(); }
       const t0 = performance.now();
       const step = now => {
         const p = Math.min(1, (now - t0) / ms), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
         this.view = { cx: from.cx + (to.cx - from.cx) * e, cy: from.cy + (to.cy - from.cy) * e, w: from.w * Math.pow(to.w / from.w, e) };
         this.apply();
+        this.flying = p < 1;
         if (p < 1) this.raf = requestAnimationFrame(step);
       };
       this.raf = requestAnimationFrame(step);
@@ -216,6 +219,7 @@
 
     zoom(factor, px, py) {
       this.moved = true;
+      this.flying = false;
       cancelAnimationFrame(this.raf);
       const r = this.svg.getBoundingClientRect();
       if (px === undefined) { px = r.left + r.width / 2; py = r.top + r.height / 2; }

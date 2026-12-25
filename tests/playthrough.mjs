@@ -39,11 +39,11 @@ async function answerOnMap(page, step, name, touch) {
   }, [step, name]);
   // Wait until the map stands still: showing the name of a wrong pick may move it.
   let [x, y] = await screenPoint(page, lon, lat);
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 60; i++) {
     await page.waitForTimeout(120);
     const [x2, y2] = await screenPoint(page, lon, lat), still = Math.hypot(x2 - x, y2 - y) < .5;
     [x, y] = [x2, y2];
-    if (still) break;
+    if (still && !await page.evaluate(() => window.__game.map.flying)) break;
   }
   // A country's name may have moved away from the map buttons: tap the name, as a player would.
   const tag = step === 'country' && await page.evaluate(n => { const r = document.querySelector(`#map .tag[data-tag="${n}"]`)?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; }, name);
