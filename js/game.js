@@ -43,6 +43,8 @@
     level: LEVELS[saved.level] ? saved.level : 2,
     mode: saved.mode === 'blind' ? 'blind' : 'clues',
     practice: !!saved.practice,
+    some: !!saved.some, // play only with the countries in `places`
+    places: Array.isArray(saved.places) ? saved.places.filter(n => window.COUNTRIES[n]) : [],
     real: !!saved.real,
     sound: saved.sound !== false,
     best: saved.best || 0,
@@ -58,6 +60,7 @@
   function savedMission() {
     const m = store.get('swa-mission');
     const ok = m && Array.isArray(m.letters) && Array.isArray(m.delivered) && m.letters[m.index]
+      && (!m.places || Array.isArray(m.places) && m.places.every(n => window.COUNTRIES[n]))
       && m.letters.every(l => window.COUNTRIES[l.country] && cityData(l.country, l.city)?.clue && window.MESSAGES[l.message]);
     return ok ? m : null;
   }
@@ -104,15 +107,41 @@
       + `<button class="mode toggle ${prefs.practice ? 'selected' : ''}" data-act="practice" role="switch" aria-checked="${prefs.practice}">
         <i class="switch"></i><span><b>${t('practice')}</b><small>${t('practiceAbout')}</small></span></button>`;
     $('#levels').innerHTML = levelButtons();
+    renderAreas();
+  }
+
+  // Whole world or chosen countries: on the setup screen and in the settings during a game.
+  function renderAreas() {
+    if (prefs.some && !prefs.places.length) prefs.places = [I.lang === 'el' ? 'Greece' : 'United Kingdom'];
+    const area = (some, icon, name) => `<button class="mode ${prefs.some === some ? 'selected' : ''}" data-some="${+some}" aria-pressed="${prefs.some === some}"><span class="big">${icon}</span><span><b>${t(name)}</b><small>${t(name + 'About')}</small></span></button>`;
+    const chip = (on, data, text) => `<button class="place ${on ? 'selected' : ''}" ${data} aria-pressed="${on}">${text}</button>`;
+    const list = !prefs.some ? '' : '<div class="places">' + continentsOf(Object.keys(window.COUNTRIES)).map(c => {
+      const here = Object.keys(window.COUNTRIES).filter(n => window.COUNTRIES[n].continent === c);
+      return `<div class="place-row">${chip(here.every(n => prefs.places.includes(n)), `data-place-group="${c}"`, `${window.CONTINENTS[c].icon} <b>${I.continent(c)}</b>`)}${here.map(n =>
+        chip(prefs.places.includes(n), `data-place="${n}"`, `${flag(n)} ${I.country(n)}`)).join('')}</div>`;
+    }).join('') + `<p>${t('placesCount', { n: prefs.places.length, cities: window.LETTERS.filter(l => prefs.places.includes(l.country)).length })} ${t('placesHint')}</p></div>`;
+    document.querySelectorAll('[data-areas]').forEach(n => { n.innerHTML = `<div class="modes areas">${area(false, '🌍', 'allWorld') + area(true, '🎒', 'someWorld')}</div>${list}`; });
+  }
+
+  // Choose or drop countries; at least one always stays.
+  function togglePlaces(names) {
+    const all = names.every(n => prefs.places.includes(n)), rest = prefs.places.filter(n => !names.includes(n));
+    if (all && !rest.length) return;
+    prefs.places = all ? rest : [...rest, ...names];
+    persist();
+    renderAreas();
   }
 
   // ---------- mission ----------
-  // One letter per continent in turn: cities not visited yet first, and in the easy levels the best known ones.
-  function pickLetters(count) {
+  // One letter per continent in turn (or per country, when all are on one continent): cities not visited yet first, and in the easy levels the best known ones.
+  function pickLetters(count, used = []) {
     const wait = l => (prefs.visited.includes(l.city) ? 2 : 0) + (l.far && prefs.level <= 2 ? 1 : 0);
-    const piles = shuffle([...new Set(window.LETTERS.map(l => window.COUNTRIES[l.country].continent))])
-      .map(c => shuffle(window.LETTERS.filter(l => window.COUNTRIES[l.country].continent === c)).sort((a, b) => wait(b) - wait(a)));
+    const letters = window.LETTERS.filter(l => (!prefs.some || prefs.places.includes(l.country)) && !used.includes(l.city));
+    const group = continentsOf(letters.map(l => l.country)).length > 1 ? l => window.COUNTRIES[l.country].continent : l => l.country;
+    const piles = shuffle([...new Set(letters.map(group))])
+      .map(c => shuffle(letters.filter(l => group(l) === c)).sort((a, b) => wait(b) - wait(a)));
     const out = [];
+    count = Math.min(count, letters.length);
     while (out.length < count) for (const pile of piles) if (pile.length && out.length < count) out.push(pile.pop());
     const messages = shuffle(window.MESSAGES.map((_, i) => i));
     return out.map((l, i) => ({ ...l, message: messages[i % messages.length] }));
@@ -128,7 +157,7 @@
   function startMission() {
     game = null;
     enterGame();
-    game = { mode: prefs.mode, practice: prefs.practice, letters: pickLetters(AGES[prefs.age].letters), index: 0, score: 0, stars: 0, solo: 0, correct: 0, wrong: 0, delivered: [] };
+    game = { mode: prefs.mode, practice: prefs.practice, letters: pickLetters(AGES[prefs.age].letters), places: prefs.some ? prefs.places : null, size: AGES[prefs.age].letters, index: 0, score: 0, stars: 0, solo: 0, correct: 0, wrong: 0, delivered: [] };
     startLetter();
   }
 
@@ -145,7 +174,7 @@
   }
 
   function startLetter() {
-    Object.assign(game, { step: 0, stepWrong: 0, letterWrong: 0, letterScore: 0, revealed: false });
+    Object.assign(game, { step: asked()[0], stepWrong: 0, letterWrong: 0, letterScore: 0, revealed: false });
     arrive();
     prepareStep();
   }
@@ -154,6 +183,25 @@
     if (game.index + 1 >= game.letters.length) return showFinal();
     game.index++;
     startLetter();
+  }
+
+  // Other countries chosen in the middle of a game: score and presents stay, the letters still to come change.
+  function applyPlaces() {
+    const places = prefs.some ? prefs.places : null;
+    if (!game || JSON.stringify(places) === JSON.stringify(game.places || null)) return;
+    game.places = places;
+    // The open letter stays if its country is still in the game, or if its answer is being celebrated.
+    const stays = game.locked || !places || places.includes(letter().country), keep = game.index + (stays ? 1 : 0);
+    const before = game.letters.slice(0, keep), more = pickLetters((game.size || game.letters.length) - keep, before.map(l => l.city));
+    game.letters = [...before, ...(more.length || stays ? more : pickLetters(1))];
+    if (game.locked) { updateHud(); return saveMission(); }
+    if (!stays) startLetter();
+    else if (asked().includes(game.step)) prepareStep({ tried: game.tried, misses: game.misses, tip: game.tip });
+    else {
+      Object.assign(game, { step: asked().find(s => s > game.step), stepWrong: 0, revealed: false });
+      prepareStep();
+    }
+    say(t('placesNow', { places: !places ? t('allWorld') : places.length < 4 ? places.map(I.country).join(', ') : t('placesCount', { n: places.length, cities: window.LETTERS.filter(l => places.includes(l.country)).length }) }), 'info');
   }
 
   function arrive() {
@@ -166,6 +214,10 @@
 
   const letter = () => game.letters[game.index];
   const stepName = () => STEPS[game.step];
+  // With a few chosen countries, only these are offered, and a step with a single possible answer is not asked.
+  const continentsOf = names => Object.keys(window.CONTINENTS).filter(c => names.some(n => window.COUNTRIES[n].continent === c));
+  const chosenIn = c => game.places.filter(n => window.COUNTRIES[n].continent === c);
+  const asked = (l = letter()) => [0, 1, 2].filter(s => !game.places || s === 2 || (s === 0 ? continentsOf(game.places) : chosenIn(window.COUNTRIES[l.country].continent)).length > 1);
   const blind = () => game.mode === 'blind';
   const country = () => window.COUNTRIES[letter().country];
   const answer = () => [country().continent, letter().country, letter().city][game.step];
@@ -188,6 +240,7 @@
     const level = LEVELS[prefs.level], right = answer(), step = stepName();
     const around = (pool, n) => shuffle([right, ...shuffle(pool.filter(x => x !== right)).slice(0, n - 1)]);
     if (blind() || level.mapOnly) game.choices = null;
+    else if (game.places && step !== 'city') game.choices = around(step === 'continent' ? continentsOf(game.places) : chosenIn(country().continent), step === 'continent' ? level.continents : level.countries);
     else if (step === 'continent') {
       const all = Object.keys(window.CONTINENTS);
       // Antarctica gives the answer away when there are only a few choices.
@@ -212,7 +265,7 @@
     renderTip();
 
     const where = blind() ? (step === 'city' ? 'useArea' : 'useBlind') : level.mapOnly ? (step === 'city' ? 'useDots' : 'useMap') : 'useBoth';
-    $('#ask').innerHTML = `<b>${t('step', { n: game.step + 1 })}</b> ${AGES[prefs.age].young || blind() ? t('young' + cap(step)) : t('ask' + cap(step), { child, place: names[game.step - 1] })} <span>${t(where)}</span>`;
+    $('#ask').innerHTML = `<b>${t('step', { n: asked().indexOf(game.step) + 1, all: asked().length })}</b> ${AGES[prefs.age].young || blind() ? t('young' + cap(step)) : t('ask' + cap(step), { child, place: names[game.step - 1] })} <span>${t(where)}</span>`;
 
     $('#choices').classList.toggle('many', (game.choices || []).length > 4);
     $('#choices').innerHTML = (game.choices || []).map(name => `
@@ -392,7 +445,9 @@
     if (nearest === target && target.km <= Math.max(atHome ? reach : 0, info.km * 16)) return correct(l.city);
     // The city that was picked: a dot, else the city of the tapped area, else one very close to the tap.
     const inArea = info.region !== null && !atHome && window.REGIONS[l.country][info.region].cities;
-    const picked = info.pin || (inArea ? inArea[0] : nearest !== target && !atHome && info.region === null && (nearest.km <= reach || info.country === l.country) ? nearest.city.name : null);
+    // A tap right on a city means that city, even if a simplified border puts it next door (New York).
+    const onCity = nearest !== target && !atHome && nearest.km <= info.km * 10 ? nearest.city.name : null;
+    const picked = info.pin || onCity || (inArea ? inArea[0] : nearest !== target && !atHome && info.region === null && (nearest.km <= reach || info.country === l.country) ? nearest.city.name : null);
     if (picked ? game.tried.includes(picked) : info.region !== null && map.regionHas(info.region, 'wrong')) return;
     if (!picked && info.region === null) {
       return say(info.country ? t('otherCountry', { place: I.country(info.country), now: I.country(l.country) }) : t('sea', { now: I.country(l.country) }), 'info');
@@ -481,7 +536,7 @@
     say(t('right', { praise: sample(t('praise')), place: (step === 'country' ? flag(name) + ' ' : '') + label(step, name), points: points ? t('points', { n: points }) + (extra ? ` <span class="solo">${t('solo', { n: extra })}</span>` : '') + '.' : '', fact }), 'yes');
     updateHud();
     if (step === 'city') return deliver(l, cityData(l.country, l.city));
-    later(() => { game.step++; game.stepWrong = 0; game.revealed = false; prepareStep(); }, 2300);
+    later(() => { game.step = asked().find(s => s > game.step); game.stepWrong = 0; game.revealed = false; prepareStep(); }, 2300);
   }
 
   function deliver(l, city) {
@@ -511,7 +566,7 @@
     $('#h-wrong').textContent = game.wrong;
     $('#h-score').textContent = game.score;
     $('#h-level').innerHTML = `<span class="long">${t('level')} </span>${prefs.level}`;
-    const pct = Math.round(100 * (done * 3 + (done > game.index ? 0 : game.step)) / (n * 3));
+    const pct = Math.round(100 * (done + (done > game.index ? 0 : asked().indexOf(game.step) / asked().length)) / n);
     $('#bar-fill').style.width = pct + '%';
     $('#bar').setAttribute('aria-valuenow', pct);
   }
@@ -524,7 +579,13 @@
     const b = o.querySelector('[data-primary]');
     if (b) b.focus({ preventScroll: true });
   }
-  function closeOverlay() { window.Reader.stop(); $('#overlay').className = ''; $('#overlay').innerHTML = ''; }
+  function closeOverlay() {
+    const settingsOpen = $('#overlay [data-areas]');
+    window.Reader.stop();
+    $('#overlay').className = '';
+    $('#overlay').innerHTML = '';
+    if (settingsOpen) applyPlaces();
+  }
 
   function confetti() {
     const colors = ['#ffd34e', '#ff5964', '#57d98b', '#62b7ff', '#fff'];
@@ -549,8 +610,8 @@
       <button class="btn primary" data-act="next" data-primary>${t(game.index === game.letters.length - 1 ? 'finish' : 'next')}</button>`, 'delivery');
   }
 
-  const settings = () => openOverlay(`<h2>${t('settings')}</h2>${langPills()}<h3>${t('chooseLevel')}</h3><div class="levels">${levelButtons(game?.mode)}</div>
-    <button class="btn primary" data-act="close" data-primary>${t('close')}</button>`, 'modal');
+  const settings = () => { openOverlay(`<h2>${t('settings')}</h2>${langPills()}<h3>${t('where')}</h3><div data-areas></div><h3>${t('chooseLevel')}</h3><div class="levels">${levelButtons(game?.mode)}</div>
+    <div class="row sticky"><button class="btn primary" data-act="close" data-primary>${t('close')}</button></div>`, 'modal'); renderAreas(); };
 
   function showFinal() {
     const best = prefs.best, record = game.score > best;
@@ -567,7 +628,7 @@
       <p class="lead">${t('doneText')}</p>
       <ul class="stats">
         ${stat('✉️', `${game.delivered.length}/${n}`, t('sLetters'))}${stat('🎁', game.delivered.length, t('sGifts'))}${stat('✅', game.correct, t('sRight'))}
-        ${game.practice ? '' : stat('🙈', game.wrong, t('sWrong')) + stat('⭐', `${game.stars}/${n * 3}`, t('sStars')) + stat('📖', `${game.solo || 0}/${n * 3}`, t('sSolo')) + stat('🏆', game.score, record ? t('sBest') : t('sScore', { n: prefs.best }))}
+        ${game.practice ? '' : stat('🙈', game.wrong, t('sWrong')) + stat('⭐', `${game.stars}/${n * 3}`, t('sStars')) + stat('📖', `${game.solo || 0}/${game.correct}`, t('sSolo')) + stat('🏆', game.score, record ? t('sBest') : t('sScore', { n: prefs.best }))}
       </ul>
       <ul class="trips">${game.delivered.map(d => `<li>${flag(d.country)} ${L(d.child)} · ${I.city(cityData(d.country, d.city))} <span>${'★'.repeat(d.stars)}</span></li>`).join('')}</ul>
       <div class="row">
@@ -636,7 +697,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    const { act, age, level, choice, lang, modeId, card } = b.dataset;
+    const { act, age, level, choice, lang, modeId, card, some, place, placeGroup } = b.dataset;
     if (choice) return answerWith(choice);
     if (!KEEP_SOUND.includes(act)) window.Sound.play('click');
     if (lang) {
@@ -651,7 +712,13 @@
       prefs.level = AGES[age].level;
       persist();
       render();
-    } else if (modeId) {
+    } else if (some) {
+      prefs.some = some === '1';
+      renderAreas();
+      persist();
+    } else if (place) togglePlaces([place]);
+    else if (placeGroup) togglePlaces(Object.keys(window.COUNTRIES).filter(n => window.COUNTRIES[n].continent === placeGroup));
+    else if (modeId) {
       prefs.mode = modeId;
       persist();
       renderSetup();

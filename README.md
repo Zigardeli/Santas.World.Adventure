@@ -7,6 +7,7 @@ Read a child's letter, find the **continent → country → city**, and Santa de
 - **Mystery map:** the letter says the name, but the map shows no names or dots, only coloured regions (five levels).
 - **Tips:** everything needed is in the letter. "I need a tip" marks the right line and shows what to look for.
 - **Two maps:** a drawn one, and a real one made of NASA satellite pictures (🌍 button on the map).
+- **Choose countries:** play the whole world or only some countries. With one country, only its cities are asked. It can be changed in ⚙️ during a game; score and presents stay.
 - **Practice:** either mode without a score, with a "Show me" button.
 - **108 destinations** in 19 countries, each with its own letter, clues, facts and postcard. Answering without the tip gives extra points.
 - Missions, language, best score and collected postcards are remembered on the device.
@@ -40,6 +41,7 @@ node tests/playthrough.mjs        # full automated playthrough (needs Playwright
 node tests/content.mjs            # texts, clues and pictures of every destination (no browser)
 node tests/regions.mjs            # checks the coloured regions of every destination
 node tests/names.mjs              # every wrong pick shows its name in red
+node tests/places.mjs             # playing with only some countries
 node tests/details.mjs            # saved wrong picks, borders between areas, phone layout
 # ALL=1 with playthrough, names or details covers all 108 destinations; PART=1/4 runs a quarter
 node tools/build-single.mjs       # one-file build in dist/

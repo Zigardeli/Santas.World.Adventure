@@ -37,7 +37,14 @@ async function answerOnMap(page, step, name, touch) {
     if (step === 'country' && c) { const x = c.cities[0]; return [x.lon, x.lat]; }
     return window.__game.position(step, name);
   }, [step, name]);
-  const [x, y] = await screenPoint(page, lon, lat);
+  // Wait until the map stands still: showing the name of a wrong pick may move it.
+  let [x, y] = await screenPoint(page, lon, lat);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(120);
+    const [x2, y2] = await screenPoint(page, lon, lat), still = Math.hypot(x2 - x, y2 - y) < .5;
+    [x, y] = [x2, y2];
+    if (still) break;
+  }
   await (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 }
 

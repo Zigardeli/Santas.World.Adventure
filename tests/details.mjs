@@ -51,6 +51,9 @@ async function logic() {
   await page.mouse.click(...label);
   await tapAt(page, 2.35, 48.86);
   check((await state(page)).locked, 'Paris not accepted after a tap on a red name');
+  await load(page, 'Houston', 2, {});
+  await tapAt(page, -74.006, 40.713);
+  check((await state(page)).names.includes('Νέα Υόρκη'), `a tap on New York shows ${(await state(page)).names}`);
   await load(page, 'Buenos Aires', 2, {});
   await tapAt(page, -56, -33);
   check(!(await state(page)).locked, 'Uruguay accepted for Buenos Aires');
