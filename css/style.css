@@ -93,6 +93,8 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
 .stars i { color: #ddd3bb; font-style: normal; }
 .how { margin: 0 auto 14px; max-width: 34em; }
 .areas { grid-template-columns: repeat(2, 1fr); }
+.learn { width: 100%; margin-bottom: 14px; }
+.learn .count { margin-left: auto; white-space: nowrap; font-size: 1.15rem; color: var(--green); }
 .places { margin: -4px 0 14px; padding: 12px; border-radius: 18px; background: #fff8; border: 3px dashed #d9cba6; }
 .places p { margin: 8px 0 0; font-size: .9rem; }
 .place-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 5px 0; }
@@ -126,7 +128,9 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
 #map { position: absolute !important; inset: 0; }
 .map-host { position: relative; background: radial-gradient(ellipse at 50% 40%, #8fdcf5, #55b4e3 60%, #2f8dc9); }
 #compass { position: absolute; left: 12px; top: 12px; width: clamp(44px, 7vw, 78px); pointer-events: none; filter: drop-shadow(0 3px 4px #0004); }
-#game.practice .scored { display: none; }
+#game.practice .scored, #game:not(.learning) .learn-count { display: none; }
+.lesson { padding: 8px 12px; border-radius: 14px; background: #fff8; border: 2px dashed #d9cba6; }
+.lesson.up { background: #e3f8ea; border: 2px solid var(--green); }
 #panel { grid-area: panel; overflow-y: auto; padding: 14px; background: radial-gradient(circle at 20% 10%, #ffffff14 0 3px, transparent 4px) 0 0 / 46px 46px, radial-gradient(circle at 70% 60%, #ffffff10 0 2px, transparent 3px) 0 0 / 34px 34px, linear-gradient(#20694c, #0f3527); box-shadow: 4px 0 14px #0005; z-index: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 #panel > * { flex: none; }
 .zoom { position: absolute; right: 12px; top: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -349,6 +353,7 @@ h1, h2 { font-weight: 700; line-height: 1.15; }
   #game.active { grid-template: "hud" auto "map" minmax(220px, 39%) "panel" 1fr / 100%; }
   .hud { gap: 3px; padding: 5px 5px 11px; flex-wrap: nowrap; }
   .chip { font-size: .72rem; padding: 3px 6px; }
+  #game.learning .right-count { display: none; }
   .hud .round { width: 32px; height: 32px; font-size: .9rem; }
   .level-btn .long { display: none; }
   #panel { padding: 8px; gap: 6px; }

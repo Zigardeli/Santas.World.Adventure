@@ -8,6 +8,7 @@ Read a child's letter, find the **continent → country → city**, and Santa de
 - **Tips:** everything needed is in the letter. "I need a tip" marks the right line and shows what to look for.
 - **Two maps:** a drawn one, and a real one made of NASA satellite pictures (🌍 button on the map).
 - **Choose countries:** play the whole world or only some countries. With one country, only its cities are asked. It can be changed in ⚙️ during a game; score and presents stay.
+- **Step by step:** starts with 4 cities, repeats them, and unlocks more once each was found twice in a row without a mistake. Many mistakes lock the newest ones again. Rules in `js/learn.js`.
 - **Practice:** either mode without a score, with a "Show me" button.
 - **108 destinations** in 19 countries, each with its own letter, clues, facts and postcard. Answering without the tip gives extra points.
 - Missions, language, best score and collected postcards are remembered on the device.
@@ -25,6 +26,7 @@ Double-click `index.html` (any modern browser). No server, install or internet n
 | `js/landmarks.js`, `js/art.js` | Postcards and other SVG illustrations |
 | `js/map.js` | Map: pan/zoom, highlighting, pins, delivery flight |
 | `js/game.js` | Rules, levels, ages, screens, saving |
+| `js/learn.js` | Step by step: which cities are unlocked |
 | `js/audio.js` | Synthesised sounds and read-aloud |
 | `js/data/world-map.js`, `flags.js`, `regions.js`, `satellite.js` | Generated: country shapes, flags, coloured regions, positions of the satellite pictures |
 | `img/satellite/` | Generated: satellite pictures of the world, continents and countries |
@@ -41,6 +43,7 @@ node tests/playthrough.mjs        # full automated playthrough (needs Playwright
 node tests/content.mjs            # texts, clues and pictures of every destination (no browser)
 node tests/regions.mjs            # checks the coloured regions of every destination
 node tests/names.mjs              # every wrong pick shows its name in red
+node tests/learn.mjs              # step by step: unlocking and locking cities
 node tests/places.mjs             # playing with only some countries
 node tests/details.mjs            # saved wrong picks, borders between areas, phone layout
 # ALL=1 with playthrough, names or details covers all 108 destinations; PART=1/4 runs a quarter

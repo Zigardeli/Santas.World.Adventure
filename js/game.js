@@ -45,6 +45,8 @@
     practice: !!saved.practice,
     some: !!saved.some, // play only with the countries in `places`
     places: Array.isArray(saved.places) ? saved.places.filter(n => window.COUNTRIES[n]) : [],
+    learn: !!saved.learn, // step by step
+    learnt: window.Learn.load(saved.learnt),
     real: !!saved.real,
     sound: saved.sound !== false,
     best: saved.best || 0,
@@ -120,8 +122,12 @@
       return `<div class="place-row">${chip(here.every(n => prefs.places.includes(n)), `data-place-group="${c}"`, `${window.CONTINENTS[c].icon} <b>${I.continent(c)}</b>`)}${here.map(n =>
         chip(prefs.places.includes(n), `data-place="${n}"`, `${flag(n)} ${I.country(n)}`)).join('')}</div>`;
     }).join('') + `<p>${t('placesCount', { n: prefs.places.length, cities: window.LETTERS.filter(l => prefs.places.includes(l.country)).length })} ${t('placesHint')}</p></div>`;
-    document.querySelectorAll('[data-areas]').forEach(n => { n.innerHTML = `<div class="modes areas">${area(false, '🌍', 'allWorld') + area(true, '🎒', 'someWorld')}</div>${list}`; });
+    document.querySelectorAll('[data-areas]').forEach(n => { n.innerHTML = `<div class="modes areas">${area(false, '🌍', 'allWorld') + area(true, '🎒', 'someWorld')}</div>${list}
+      <button class="mode toggle learn ${prefs.learn ? 'selected' : ''}" data-act="learn" role="switch" aria-checked="${prefs.learn}">
+        <i class="switch"></i><span><b>${t('learn')}</b><small>${t('learnAbout')}</small></span>${prefs.learn ? `<b class="count">🔓 ${unlocked(chosen())}</b>` : ''}</button>`; });
   }
+  const chosen = () => prefs.some ? prefs.places : null;
+  const unlocked = places => `${window.Learn.open(prefs.learnt, places).length}/${window.Learn.all(places).length}`;
 
   // Choose or drop countries; at least one always stays.
   function togglePlaces(names) {
@@ -133,8 +139,19 @@
   }
 
   // ---------- mission ----------
+  // Step by step: a letter from an unlocked city.
+  function learnLetter(places, last) {
+    const city = window.Learn.next(prefs.learnt, places, last);
+    return { ...window.LETTERS.find(l => l.city === city), message: Math.floor(Math.random() * window.MESSAGES.length) };
+  }
+
   // One letter per continent in turn (or per country, when all are on one continent): cities not visited yet first, and in the easy levels the best known ones.
   function pickLetters(count, used = []) {
+    if (prefs.learn) {
+      const out = [];
+      while (out.length < count) out.push(learnLetter(chosen(), [...used, ...out.map(l => l.city)]));
+      return out;
+    }
     const wait = l => (prefs.visited.includes(l.city) ? 2 : 0) + (l.far && prefs.level <= 2 ? 1 : 0);
     const letters = window.LETTERS.filter(l => (!prefs.some || prefs.places.includes(l.country)) && !used.includes(l.city));
     const group = continentsOf(letters.map(l => l.country)).length > 1 ? l => window.COUNTRIES[l.country].continent : l => l.country;
@@ -157,7 +174,7 @@
   function startMission() {
     game = null;
     enterGame();
-    game = { mode: prefs.mode, practice: prefs.practice, letters: pickLetters(AGES[prefs.age].letters), places: prefs.some ? prefs.places : null, size: AGES[prefs.age].letters, index: 0, score: 0, stars: 0, solo: 0, correct: 0, wrong: 0, delivered: [] };
+    game = { mode: prefs.mode, practice: prefs.practice, letters: pickLetters(AGES[prefs.age].letters), places: chosen(), learn: prefs.learn, size: AGES[prefs.age].letters, index: 0, score: 0, stars: 0, solo: 0, correct: 0, wrong: 0, delivered: [] };
     startLetter();
   }
 
@@ -174,7 +191,7 @@
   }
 
   function startLetter() {
-    Object.assign(game, { step: asked()[0], stepWrong: 0, letterWrong: 0, letterScore: 0, revealed: false });
+    Object.assign(game, { step: asked()[0], stepWrong: 0, letterWrong: 0, letterScore: 0, revealed: false, shown: false, lesson: null });
     arrive();
     prepareStep();
   }
@@ -182,19 +199,21 @@
   function nextLetter() {
     if (game.index + 1 >= game.letters.length) return showFinal();
     game.index++;
+    // Chosen only now, because the last letter may have unlocked new cities.
+    if (game.learn) game.letters[game.index] = learnLetter(game.places, game.letters.slice(0, game.index).map(l => l.city));
     startLetter();
   }
 
   // Other countries chosen in the middle of a game: score and presents stay, the letters still to come change.
   function applyPlaces() {
-    const places = prefs.some ? prefs.places : null;
-    if (!game || JSON.stringify(places) === JSON.stringify(game.places || null)) return;
-    game.places = places;
+    const places = chosen(), same = JSON.stringify(places) === JSON.stringify(game?.places || null);
+    if (!game || same && !!game.learn === prefs.learn) return;
+    Object.assign(game, { places, learn: prefs.learn });
     // The open letter stays if its country is still in the game, or if its answer is being celebrated.
     const stays = game.locked || !places || places.includes(letter().country), keep = game.index + (stays ? 1 : 0);
     const before = game.letters.slice(0, keep), more = pickLetters((game.size || game.letters.length) - keep, before.map(l => l.city));
     game.letters = [...before, ...(more.length || stays ? more : pickLetters(1))];
-    if (game.locked) { updateHud(); return saveMission(); }
+    if (game.locked || same) { updateHud(); return saveMission(); }
     if (!stays) startLetter();
     else if (asked().includes(game.step)) prepareStep({ tried: game.tried, misses: game.misses, tip: game.tip });
     else {
@@ -246,7 +265,11 @@
       // Antarctica gives the answer away when there are only a few choices.
       game.choices = level.continents >= all.length ? all : around(all.filter(c => c !== 'Antarctica'), level.continents);
     } else if (step === 'country') game.choices = around(window.OTHER_COUNTRIES[country().continent].slice(0, level.familiar), level.countries);
-    else game.choices = around(country().cities.map(c => c.name), level.cities);
+    else {
+      const names = country().cities.map(c => c.name), known = game.learn ? window.Learn.open(prefs.learnt, game.places).filter(n => names.includes(n) && n !== right) : [];
+      // Step by step: unlocked cities first among the choices, then others.
+      game.choices = shuffle([right, ...[...shuffle(known), ...shuffle(names.filter(n => n !== right && !known.includes(n)))].slice(0, level.cities - 1)]);
+    }
   }
 
   // Draw the current step: letter panel and map.
@@ -548,6 +571,7 @@
       if (mission !== game) return;
       const isNew = !prefs.visited.includes(city.name);
       if (isNew) prefs.visited.push(city.name);
+      if (game.learn) game.lesson = window.Learn.record(prefs.learnt, game.places, city.name, game.letterWrong + (game.shown ? 2 : 0));
       persist();
       if (!game.practice) game.stars += stars;
       game.delivered.push({ child: l.child, country: l.country, city: l.city, stars: game.practice ? 0 : stars });
@@ -562,6 +586,8 @@
     $('#game').classList.toggle('practice', game.practice);
     $('#h-letter').textContent = `${game.index + 1}/${n}`;
     $('#h-gifts').textContent = done;
+    $('#game').classList.toggle('learning', !!game.learn);
+    if (game.learn) $('#h-learn').textContent = unlocked(game.places);
     $('#h-right').textContent = game.correct;
     $('#h-wrong').textContent = game.wrong;
     $('#h-score').textContent = game.score;
@@ -597,6 +623,12 @@
   const factText = city => L(city.fact) + (AGES[prefs.age].extraFacts ? ' ' + L(city.more) : '');
   const factBox = city => `<div class="fact"><button class="round listen" data-act="listenfact" data-city="${city.name}" aria-label="${t('listen')}">👂</button><b>${t('didYouKnow')}</b> ${factText(city)}</div>`;
 
+  // Step by step: what the last letter changed.
+  function lessonBox({ opened, closed }) {
+    const names = list => list.map(n => I.city(cityData(window.LETTERS.find(l => l.city === n).country, n))).join(', '), left = window.Learn.left(prefs.learnt, game.places);
+    return `<p class="lesson ${opened.length ? 'up' : ''}"><b>🔓 ${unlocked(game.places)}</b> ${opened.length ? t('opened', { names: names(opened) }) : closed.length ? t('closed') : left ? t('learnLeft', { n: left }) : t('learnAll')}</p>`;
+  }
+
   function showDelivery(l, city, stars, isNew) {
     // Wait while the player is looking at another window.
     if ($('#overlay').classList.contains('show')) return later(() => showDelivery(l, city, stars, isNew), 400);
@@ -606,6 +638,7 @@
       <h2>${t('delivered')}</h2>
       <p class="for">${t('forChild', { child: L(l.child) })}</p>
       ${game.practice ? '' : `<div class="earned" aria-label="${stars}/3">${[1, 2, 3].map(i => `<span class="${i <= stars ? 'on' : ''}">★</span>`).join('')}</div><p class="points">${t('points', { n: game.letterScore })}</p>`}
+      ${game.learn && game.lesson ? lessonBox(game.lesson) : ''}
       ${factBox(city)}
       <button class="btn primary" data-act="next" data-primary>${t(game.index === game.letters.length - 1 ? 'finish' : 'next')}</button>`, 'delivery');
   }
@@ -627,7 +660,7 @@
       <h1>${t('done')}</h1>
       <p class="lead">${t('doneText')}</p>
       <ul class="stats">
-        ${stat('✉️', `${game.delivered.length}/${n}`, t('sLetters'))}${stat('🎁', game.delivered.length, t('sGifts'))}${stat('✅', game.correct, t('sRight'))}
+        ${stat('✉️', `${game.delivered.length}/${n}`, t('sLetters'))}${stat('🎁', game.delivered.length, t('sGifts'))}${game.learn ? stat('🔓', unlocked(game.places), t('sLearn')) : ''}${stat('✅', game.correct, t('sRight'))}
         ${game.practice ? '' : stat('🙈', game.wrong, t('sWrong')) + stat('⭐', `${game.stars}/${n * 3}`, t('sStars')) + stat('📖', `${game.solo || 0}/${game.correct}`, t('sSolo')) + stat('🏆', game.score, record ? t('sBest') : t('sScore', { n: prefs.best }))}
       </ul>
       <ul class="trips">${game.delivered.map(d => `<li>${flag(d.country)} ${L(d.child)} · ${I.city(cityData(d.country, d.city))} <span>${'★'.repeat(d.stars)}</span></li>`).join('')}</ul>
@@ -676,6 +709,7 @@
     play: startMission,
     resume: continueMission,
     album: () => show('album'),
+    learn: () => { prefs.learn = !prefs.learn; renderAreas(); persist(); },
     practice: () => { prefs.practice = !prefs.practice; persist(); renderSetup(); },
     next: () => { closeOverlay(); nextLetter(); },
     home: () => openOverlay(`<h2>${t('leaveQ')}</h2><p>${t('leaveText')}</p>
@@ -685,7 +719,7 @@
     close: closeOverlay,
     sound: () => { prefs.sound = window.Sound.enabled = !prefs.sound; if (!prefs.sound) window.Reader.stop(); persist(); document.querySelectorAll('[data-act="sound"]').forEach(b => { b.textContent = prefs.sound ? '🔊' : '🔇'; }); },
     tip: () => { if (game.locked) return; game.tip = true; renderTip(); },
-    showme: () => { if (game.locked) return; game.revealed = true; applyHelp(); },
+    showme: () => { if (game.locked) return; game.revealed = game.shown = true; applyHelp(); },
     listen: () => read([$('#letter .words'), $('#clue .clue-text p'), $('#clue em'), $('#ask')].map(n => n ? n.innerHTML : '').join('. ')),
     listenfact: b => read(factText(destinations().find(d => d.city.name === b.dataset.city).city)),
     zoomin: () => map.zoom(1 / 1.5),
