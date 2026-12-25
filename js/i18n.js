@@ -42,7 +42,7 @@
       leaveQ: 'Take a break?', leaveText: 'Your mission is saved. You can continue it later.', keep: 'Keep playing', leave: 'Take a break', settings: 'Settings', close: 'Back to the game',
       done: 'Mission completed!', doneText: 'Ho ho ho! Every present has arrived. Christmas is saved, thanks to you!', sLetters: 'Letters', sGifts: 'Presents', sRight: 'Correct', sWrong: 'Incorrect', sStars: 'Stars', sSolo: 'Without help', sScore: 'Score · best {n}', sBest: 'New best score!',
       again: 'Play again 🎄', change: 'Change game', toFind: '{n} more to find', albumText: 'Cities found: <b>{n}/{all}</b>', albumEmpty: 'Deliver presents to collect postcards from all over the world!',
-      home: 'Home', zoomIn: 'Zoom in', zoomOut: 'Zoom out', recentre: 'Reset the map view', sound: 'Sound', progress: 'Mission progress', tLetter: 'Letter', tGifts: 'Presents delivered', tRight: 'Correct answers', tWrong: 'Incorrect answers', tScore: 'Score',
+      home: 'Home', zoomIn: 'Zoom in', zoomOut: 'Zoom out', recentre: 'Reset the map view', sound: 'Sound', music: 'Music', progress: 'Mission progress', tLetter: 'Letter', tGifts: 'Presents delivered', tRight: 'Correct answers', tWrong: 'Incorrect answers', tScore: 'Score',
     },
     el: {
       logo1: 'Ο Άγιος Βασίλης', logo2: 'στον Γύρο του Κόσμου', start: '▶ ΠΑΜΕ!', resume: 'Συνέχισε την αποστολή', album: 'Οι κάρτες μου',
@@ -80,7 +80,7 @@
       leaveQ: 'Διάλειμμα;', leaveText: 'Η αποστολή σου αποθηκεύτηκε. Μπορείς να τη συνεχίσεις αργότερα.', keep: 'Συνεχίζω', leave: 'Διάλειμμα', settings: 'Ρυθμίσεις', close: 'Πίσω στο παιχνίδι',
       done: 'Η αποστολή ολοκληρώθηκε!', doneText: 'Χο χο χο! Όλα τα δώρα έφτασαν. Χάρη σε σένα, τα Χριστούγεννα σώθηκαν!', sLetters: 'Γράμματα', sGifts: 'Δώρα', sRight: 'Σωστά', sWrong: 'Λάθος', sStars: 'Αστέρια', sSolo: 'Χωρίς βοήθεια', sScore: 'Βαθμοί · ρεκόρ {n}', sBest: 'Νέο ρεκόρ!',
       again: 'Παίξε ξανά 🎄', change: 'Άλλαξε παιχνίδι', toFind: 'Άλλες {n} να βρεις', albumText: 'Πόλεις που βρήκες: <b>{n}/{all}</b>', albumEmpty: 'Παράδωσε δώρα για να μαζέψεις κάρτες από όλο τον κόσμο!',
-      home: 'Αρχική', zoomIn: 'Μεγέθυνση', zoomOut: 'Σμίκρυνση', recentre: 'Επαναφορά χάρτη', sound: 'Ήχος', progress: 'Πρόοδος αποστολής', tLetter: 'Γράμμα', tGifts: 'Δώρα που παραδόθηκαν', tRight: 'Σωστές απαντήσεις', tWrong: 'Λάθος απαντήσεις', tScore: 'Βαθμοί',
+      home: 'Αρχική', zoomIn: 'Μεγέθυνση', zoomOut: 'Σμίκρυνση', recentre: 'Επαναφορά χάρτη', sound: 'Ήχος', music: 'Μουσική', progress: 'Πρόοδος αποστολής', tLetter: 'Γράμμα', tGifts: 'Δώρα που παραδόθηκαν', tRight: 'Σωστές απαντήσεις', tWrong: 'Λάθος απαντήσεις', tScore: 'Βαθμοί',
     },
   };
 

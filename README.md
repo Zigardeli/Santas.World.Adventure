@@ -27,6 +27,7 @@ Double-click `index.html` (any modern browser). No server, install or internet n
 | `js/map.js` | Map: pan/zoom, highlighting, pins, delivery flight |
 | `js/game.js` | Rules, levels, ages, screens, saving |
 | `js/learn.js` | Step by step: which cities are unlocked |
+| `js/music.js` | Background carols, played by a synthesised music box |
 | `js/audio.js` | Synthesised sounds and read-aloud |
 | `js/data/world-map.js`, `flags.js`, `regions.js`, `satellite.js` | Generated: country shapes, flags, coloured regions, positions of the satellite pictures |
 | `img/satellite/` | Generated: satellite pictures of the world, continents and countries |

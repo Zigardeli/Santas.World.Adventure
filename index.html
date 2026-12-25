@@ -15,7 +15,7 @@
   <main id="title" class="screen active">
     <div id="title-scene"></div>
     <div class="snow" aria-hidden="true"></div>
-    <div class="topbar"><div data-langs></div><button class="round" data-act="sound" data-i18n-label="sound"></button></div>
+    <div class="topbar"><div data-langs></div><button class="round music" data-act="music" role="switch" data-i18n-label="music">🎵</button><button class="round" data-act="sound" data-i18n-label="sound"></button></div>
     <h1 class="logo"><span data-i18n="logo1"></span> <b data-i18n="logo2"></b></h1>
     <div class="cast"><div id="title-elf"></div><div id="title-santa" class="bob"></div></div>
     <div class="title-buttons">
@@ -57,7 +57,7 @@
       <div class="chip gold scored" data-i18n-label="tScore">⭐ <b id="h-score"></b></div>
       <span class="spacer"></span>
       <button class="chip level-btn" data-act="settings" data-i18n-label="settings">⚙️ <b id="h-level"></b></button>
-      <button class="round" data-act="sound" data-i18n-label="sound"></button>
+      <button class="round music" data-act="music" role="switch" data-i18n-label="music">🎵</button><button class="round" data-act="sound" data-i18n-label="sound"></button>
       <div id="bar" role="progressbar" data-i18n-label="progress" aria-valuemin="0" aria-valuemax="100"><div id="bar-fill"><span>🛷</span></div></div>
     </header>
     <div class="map-wrap">
@@ -108,6 +108,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/landmarks.js"></script>
   <script src="js/art.js"></script>
+  <script src="js/music.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/learn.js"></script>
   <script src="js/map.js"></script>

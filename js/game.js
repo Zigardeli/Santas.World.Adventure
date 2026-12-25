@@ -49,6 +49,7 @@
     learnt: window.Learn.load(saved.learnt),
     real: !!saved.real,
     sound: saved.sound !== false,
+    music: saved.music !== false,
     best: saved.best || 0,
     visited: Array.isArray(saved.visited) ? saved.visited : [],
   };
@@ -89,6 +90,7 @@
     document.querySelectorAll('[data-i18n-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.i18nLabel)); n.title = t(n.dataset.i18nLabel); });
     document.querySelectorAll('[data-langs]').forEach(n => { n.innerHTML = langPills(); });
     document.querySelectorAll('[data-act="sound"]').forEach(b => { b.textContent = prefs.sound ? '🔊' : '🔇'; b.setAttribute('aria-pressed', prefs.sound); });
+    renderMusic();
     document.title = `${t('logo1')} ${t('logo2')}`;
     const screen = active();
     if (screen === 'title') $('#resume').hidden = !savedMission();
@@ -97,6 +99,12 @@
     if (screen === 'game' && game && !game.locked) renderStep();
     if (screen === 'album') renderAlbum();
   }
+
+  // 🔇 silences everything, 🎵 only the music.
+  function renderMusic() {
+    document.querySelectorAll('[data-act="music"]').forEach(b => { b.classList.toggle('selected', prefs.music); b.setAttribute('aria-checked', prefs.music); });
+  }
+  const applyMusic = () => prefs.sound && prefs.music ? window.Music.play() : window.Music.stop();
 
   function renderSetup() {
     $('#ages').innerHTML = Object.entries(AGES).map(([id, a]) => `
@@ -644,7 +652,8 @@
   }
 
   const settings = () => { openOverlay(`<h2>${t('settings')}</h2>${langPills()}<h3>${t('where')}</h3><div data-areas></div><h3>${t('chooseLevel')}</h3><div class="levels">${levelButtons(game?.mode)}</div>
-    <div class="row sticky"><button class="btn primary" data-act="close" data-primary>${t('close')}</button></div>`, 'modal'); renderAreas(); };
+    <button class="mode toggle learn" data-act="music" role="switch"><i class="switch"></i><span><b>🎵 ${t('music')}</b></span></button>
+    <div class="row sticky"><button class="btn primary" data-act="close" data-primary>${t('close')}</button></div>`, 'modal'); renderAreas(); renderMusic(); };
 
   function showFinal() {
     const best = prefs.best, record = game.score > best;
@@ -717,7 +726,14 @@
     leave: () => { stopTimers(); game = null; ACTIONS.title(); },
     settings,
     close: closeOverlay,
-    sound: () => { prefs.sound = window.Sound.enabled = !prefs.sound; if (!prefs.sound) window.Reader.stop(); persist(); document.querySelectorAll('[data-act="sound"]').forEach(b => { b.textContent = prefs.sound ? '🔊' : '🔇'; }); },
+    sound: () => { prefs.sound = window.Sound.enabled = !prefs.sound; if (!prefs.sound) window.Reader.stop(); persist(); document.querySelectorAll('[data-act="sound"]').forEach(b => { b.textContent = prefs.sound ? '🔊' : '🔇'; }); applyMusic(); },
+    music: () => {
+      prefs.music = !prefs.music;
+      if (prefs.music && !prefs.sound) ACTIONS.sound(); // asking for music switches the sound on
+      persist();
+      renderMusic();
+      applyMusic();
+    },
     tip: () => { if (game.locked) return; game.tip = true; renderTip(); },
     showme: () => { if (game.locked) return; game.revealed = game.shown = true; applyHelp(); },
     listen: () => read([$('#letter .words'), $('#clue .clue-text p'), $('#clue em'), $('#ask')].map(n => n ? n.innerHTML : '').join('. ')),
@@ -731,6 +747,7 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
+    if (b.dataset.act !== 'sound' && b.dataset.act !== 'music') applyMusic(); // starts with the first tap
     const { act, age, level, choice, lang, modeId, card, some, place, placeGroup } = b.dataset;
     if (choice) return answerWith(choice);
     if (!KEEP_SOUND.includes(act)) window.Sound.play('click');

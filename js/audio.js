@@ -26,6 +26,7 @@
       try {
         ctx ||= new (window.AudioContext || window.webkitAudioContext)();
         ctx.resume();
+        if (name === 'deliver' || name === 'win') window.Music.quiet(2600, 0); // these play a melody of their own
         SOUNDS[name]();
       } catch { /* audio unavailable: play silently */ }
     },
@@ -34,7 +35,7 @@
 
 // Read aloud with the device's own voices.
 window.Reader = {
-  stop() { try { speechSynthesis.cancel(); } catch { /* not supported */ } },
+  stop() { if (this.busy) { this.busy = false; window.Music.loud(); } try { speechSynthesis.cancel(); } catch { /* not supported */ } },
   // Returns false when this device has no voice for the language.
   speak(html, voiceTag) {
     if (!('speechSynthesis' in window)) return false;
@@ -49,6 +50,10 @@ window.Reader = {
     if (voice) u.voice = voice;
     u.rate = .9;
     this.stop();
+    this.busy = true;
+    u.onend = u.onerror = () => { if (this.now === u && this.busy) { this.busy = false; window.Music.loud(); } };
+    this.now = u; // also keeps some browsers from forgetting it half-way
+    window.Music.quiet(60000);
     speechSynthesis.speak(u);
     return true;
   },

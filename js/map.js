@@ -67,11 +67,17 @@
       this.target = WORLD;
       this.view = { cx: 18000, cy: 9000, w: 36000 };
       this.bindEvents();
-      let known = this.size().join();
+      // On phones the map takes all the room the letter leaves, so its size changes from step to step.
+      let known = this.size();
       new ResizeObserver(() => {
-        const now = this.size().join();
-        if (now !== known) this.fly(this.target, 0); // only a real change of size may undo the player's zoom
-        known = now;
+        const [w, h] = this.size(), [w0, h0] = known;
+        if (w === w0 && h === h0) return;
+        known = [w, h];
+        if (w === w0 && this.moved) { // keep what the player was looking at, from the top edge
+          cancelAnimationFrame(this.raf);
+          this.view.cy += (h - h0) / 2 * this.view.w / w;
+          this.apply();
+        } else this.fly(this.target, Math.max(0, (this.landing || 0) - performance.now())); // a flight goes on, to its new end
       }).observe(host);
       this.fly(WORLD, 0);
     }
@@ -183,6 +189,8 @@
 
     fly(bbox, ms = 900) {
       this.target = bbox;
+      this.moved = false;
+      this.landing = performance.now() + ms;
       this.animate(this.viewFor(bbox), ms);
     }
 
@@ -207,6 +215,7 @@
     }
 
     zoom(factor, px, py) {
+      this.moved = true;
       cancelAnimationFrame(this.raf);
       const r = this.svg.getBoundingClientRect();
       if (px === undefined) { px = r.left + r.width / 2; py = r.top + r.height / 2; }
@@ -241,6 +250,7 @@
           if (d0 && d1) this.zoom(d0 / d1, (e.clientX + ox) / 2, (e.clientY + oy) / 2);
         } else if (moved > 6) {
           const k = this.view.w / this.svg.getBoundingClientRect().width;
+          this.moved = true;
           this.view.cx -= dx * k; this.view.cy -= dy * k;
           this.apply();
         }
@@ -376,7 +386,7 @@
       const host = this.host.getBoundingClientRect(), r = item.node.getBoundingClientRect(), k = this.view.w / host.width;
       const over = (lo, hi, min, max) => lo < min ? lo - min : hi > max ? Math.max(0, Math.min(hi - max, lo - min)) : 0;
       const dx = over(r.left, r.right, host.left + 8, host.right - 62), dy = over(r.top, r.bottom, host.top + 8, host.bottom - bottom - 8);
-      if (dx || dy) this.animate({ ...this.view, cx: this.view.cx + dx * k, cy: this.view.cy + dy * k }, 250);
+      if (dx || dy) { this.moved = true; this.animate({ ...this.view, cx: this.view.cx + dx * k, cy: this.view.cy + dy * k }, 250); }
     }
 
     mark(id, cls) {
